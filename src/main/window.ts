@@ -6,7 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import type { BrowserWindow, TitleBarOverlay } from 'electron';
 import { nativeTheme, screen, systemPreferences } from 'electron';
-import { logger } from './logger';
+import { LOGGER } from './logger';
 import type { PaneCount } from './types';
 
 /** 1ペインあたりの最小幅 */
@@ -68,20 +68,20 @@ export interface WindowChromeColors {
  * @param {string | undefined} color 色
  * @returns {string | null} 正規化した色
  */
-function normalizeRgbColor(color: string | undefined): string | null {
-	// ----------------------------------------------
+function NormalizeRgbColor(color: string | undefined): string | null {
+	// -------------------------------------------------------
 	// # 任意の 6 桁。後ろの 2 桁アルファは捨てる。undefined や空は null
-	// ----------------------------------------------
-	const match = color?.trim().match(/^#?([0-9a-fA-F]{6})(?:[0-9a-fA-F]{2})?$/u);
+	// -------------------------------------------------------
+	const MATCH = color?.trim().match(/^#?([0-9a-fA-F]{6})(?:[0-9a-fA-F]{2})?$/u);
 
-	// ----------------------------------------------
+	// -------------------------------------------------------
 	// 6 桁の 16 進が無い。短い色や名前色は使わない
-	// ----------------------------------------------
-	if (!match) {
+	// -------------------------------------------------------
+	if (!MATCH) {
 		return null;
 	}
 
-	return `#${match[1].toLowerCase()}`;
+	return `#${MATCH[1].toLowerCase()}`;
 }
 
 /**
@@ -89,16 +89,16 @@ function normalizeRgbColor(color: string | undefined): string | null {
  * @param {string} color #RRGGBB 色
  * @returns {number} 相対輝度
  */
-function getRelativeLuminance(color: string): number {
+function GetRelativeLuminance(color: string): number {
 	// sRGB を相対輝度用に直した配列。順は R, G, B。解析できない桁は NaN になり得る
-	const rgb = [1, 3, 5].map((index) => {
+	const RGB = [1, 3, 5].map((index) => {
 		// 2 桁 hex を 0 から 1。解析できないときは NaN
-		const channel = parseInt(color.slice(index, index + 2), 16) / 255;
+		const CHANNEL = parseInt(color.slice(index, index + 2), 16) / 255;
 
-		return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+		return CHANNEL <= 0.03928 ? CHANNEL / 12.92 : ((CHANNEL + 0.055) / 1.055) ** 2.4;
 	});
 
-	return 0.2126 * (rgb[0] ?? 0) + 0.7152 * (rgb[1] ?? 0) + 0.0722 * (rgb[2] ?? 0);
+	return 0.2126 * (RGB[0] ?? 0) + 0.7152 * (RGB[1] ?? 0) + 0.0722 * (RGB[2] ?? 0);
 }
 
 /**
@@ -106,27 +106,27 @@ function getRelativeLuminance(color: string): number {
  * @param {string} background #RRGGBB 背景色
  * @returns {string} 文字色
  */
-function resolveReadableTextColor(background: string): string {
-	return getRelativeLuminance(background) > 0.45 ? '#000000' : '#ffffff';
+function ResolveReadableTextColor(background: string): string {
+	return GetRelativeLuminance(background) > 0.45 ? '#000000' : '#ffffff';
 }
 
 /**
  * Windows の「タイトルバーとウィンドウの境界線にアクセントカラーを表示する」設定を読む
  * @returns {boolean | null} 有効なら true、取得できない場合は null
  */
-function readWindowsTitleBarAccentEnabled(): boolean | null {
-	// ----------------------------------------------
+function ReadWindowsTitleBarAccentEnabled(): boolean | null {
+	// --------------------------------------------------------
 	// Windows 以外にこの設定は無い。無効として false。不明の null ではない
-	// ----------------------------------------------
+	// --------------------------------------------------------
 	if (process.platform !== 'win32') {
 		return false;
 	}
 
 	try {
-		// ----------------------------------------------
+		// -------------------------------------------------------
 		// reg query の標準出力。失敗は catch で null。空だと値行に一致しない
-		// ----------------------------------------------
-		const output = execFileSync('reg.exe', ['query', DWM_REGISTRY_KEY, '/v', 'ColorPrevalence'], {
+		// -------------------------------------------------------
+		const OUTPUT = execFileSync('reg.exe', ['query', DWM_REGISTRY_KEY, '/v', 'ColorPrevalence'], {
 			// レジストリ出力の文字コード
 			encoding: 'utf8',
 			// 応答待ちの上限。単位は ms。超過は catch で null
@@ -135,14 +135,14 @@ function readWindowsTitleBarAccentEnabled(): boolean | null {
 			windowsHide: true
 		});
 		// ColorPrevalence の 16 進。行の形が違うときは null で設定不明
-		const match  = output.match(/ColorPrevalence\s+REG_DWORD\s+0x([0-9a-f]+)/iu);
+		const MATCH  = OUTPUT.match(/ColorPrevalence\s+REG_DWORD\s+0x([0-9a-f]+)/iu);
 
 		// 値の行が無い。有効か無効か決めない
-		if (!match) {
+		if (!MATCH) {
 			return null;
 		}
 
-		return parseInt(match[1] ?? '0', 16) === 1;
+		return parseInt(MATCH[1] ?? '0', 16) === 1;
 	} catch {
 		return null;
 	}
@@ -153,16 +153,16 @@ function readWindowsTitleBarAccentEnabled(): boolean | null {
  * @param {'system' | 'dark' | 'light'} appearance 外観設定
  * @returns {WindowChromeColors} クローム色
  */
-function resolveFallbackWindowChromeColors(appearance: 'system' | 'dark' | 'light'): WindowChromeColors {
-	// ----------------------------------------------
+function ResolveFallbackWindowChromeColors(appearance: 'system' | 'dark' | 'light'): WindowChromeColors {
+	// --------------------------------------------------------------------
 	// dark 指定か、system かつ OS がダーク。system のときは OS がダークであることも必要
-	// ----------------------------------------------
-	const isDark = appearance === 'dark' || (appearance === 'system' && nativeTheme.shouldUseDarkColors);
+	// --------------------------------------------------------------------
+	const IS_DARK = appearance === 'dark' || (appearance === 'system' && nativeTheme.shouldUseDarkColors);
 
-	// ----------------------------------------------
+	// --------------------------------------------------------------------
 	// ダークパレット。単位は #RRGGBB。light 指定はこの分岐に入らない
-	// ----------------------------------------------
-	if (isDark) {
+	// --------------------------------------------------------------------
+	if (IS_DARK) {
 		return {
 			// フォーカス中のタイトルバー背景
 			activeBackground: '#2d2d2d',
@@ -192,41 +192,41 @@ function resolveFallbackWindowChromeColors(appearance: 'system' | 'dark' | 'ligh
  * @param {'system' | 'dark' | 'light'} [appearance='system'] 外観設定
  * @returns {WindowChromeColors} クローム色
  */
-export function resolveWindowChromeColors(appearance: 'system' | 'dark' | 'light' = 'system'): WindowChromeColors {
+export function ResolveWindowChromeColors(appearance: 'system' | 'dark' | 'light' = 'system'): WindowChromeColors {
 	// アクセントが取れないときの色。ダークとライトで中身が違う
-	const fallback = resolveFallbackWindowChromeColors(appearance);
+	const FALLBACK = ResolveFallbackWindowChromeColors(appearance);
 
 	// Windows 以外はアクセントを読まない
 	if (process.platform !== 'win32') {
-		return fallback;
+		return FALLBACK;
 	}
 
 	try {
 		// ----------------------------------------------
 		// システムアクセント。#RRGGBB にできないときは null
 		// ----------------------------------------------
-		const accentColor      = normalizeRgbColor(systemPreferences.getAccentColor());
+		const ACCENT_COLOR      = NormalizeRgbColor(systemPreferences.getAccentColor());
 		// 1 なら true、0 なら false、読めないときは null。null は無効確定ではない
-		const accentEnabled    = readWindowsTitleBarAccentEnabled();
+		const ACCENT_ENABLED    = ReadWindowsTitleBarAccentEnabled();
 		// 色があり、かつ無効と分かっていない。両方が必要。どちらか欠けるとフォールバック
-		const activeBackground = accentColor && accentEnabled !== false ? accentColor : fallback.activeBackground;
+		const ACTIVE_BACKGROUND = ACCENT_COLOR && ACCENT_ENABLED !== false ? ACCENT_COLOR : FALLBACK.activeBackground;
 
 		return {
 			// タイトルバー背景。単位は #RRGGBB
-			activeBackground,
+			activeBackground: ACTIVE_BACKGROUND,
 			// 背景がフォールバックのままならその文字色。アクセントに変えたときだけ輝度から決める
-			activeText: activeBackground === fallback.activeBackground ? fallback.activeText : resolveReadableTextColor(activeBackground),
+			activeText: ACTIVE_BACKGROUND === FALLBACK.activeBackground ? FALLBACK.activeText : ResolveReadableTextColor(ACTIVE_BACKGROUND),
 			// 非フォーカス背景は OS アクセントを使わない
-			inactiveBackground: fallback.inactiveBackground,
+			inactiveBackground: FALLBACK.inactiveBackground,
 			// 非フォーカス文字もフォールバックのまま
-			inactiveText: fallback.inactiveText
+			inactiveText: FALLBACK.inactiveText
 		};
 	} catch (error) {
-		logger.warn('Failed to resolve window chrome colors', {
+		LOGGER.Warn('Failed to resolve window chrome colors', {
 			// Error でなければ文字列化。メッセージが空のときもある
 			error: error instanceof Error ? error.message : String(error)
 		});
-		return fallback;
+		return FALLBACK;
 	}
 }
 
@@ -235,11 +235,11 @@ export function resolveWindowChromeColors(appearance: 'system' | 'dark' | 'light
  * @param {number} paneCount ペイン数
  * @returns {number} 最小幅
  */
-export function getMinWindowWidthForPaneCount(paneCount: number): number {
+export function GetMinWindowWidthForPaneCount(paneCount: number): number {
 	// 1 から 3 へ収めたペイン数。小数は四捨五入。0 以下や未指定は 1。単位は個
-	const count = Math.max(1, Math.min(3, Math.round(paneCount)));
+	const COUNT = Math.max(1, Math.min(3, Math.round(paneCount)));
 
-	return MIN_PANE_WIDTH * count;
+	return MIN_PANE_WIDTH * COUNT;
 }
 
 /**
@@ -248,15 +248,15 @@ export function getMinWindowWidthForPaneCount(paneCount: number): number {
  * @param {boolean} [focused=true] フォーカス中なら true
  * @returns {TitleBarOverlay} オーバーレイ設定
  */
-export function resolveTitleBarOverlay(appearance: 'system' | 'dark' | 'light' = 'system', focused = true): TitleBarOverlay {
+export function ResolveTitleBarOverlay(appearance: 'system' | 'dark' | 'light' = 'system', focused = true): TitleBarOverlay {
 	// 外観から決めた #RRGGBB。取得失敗時はフォールバック色
-	const colors = resolveWindowChromeColors(appearance);
+	const COLORS = ResolveWindowChromeColors(appearance);
 
 	return {
 		// フォーカス中はアクティブ背景、外れているときは非アクティブ。単位は #RRGGBB
-		color: focused ? colors.activeBackground : colors.inactiveBackground,
+		color: focused ? COLORS.activeBackground : COLORS.inactiveBackground,
 		// 同じ条件の文字色。背景と対になる
-		symbolColor: focused ? colors.activeText : colors.inactiveText,
+		symbolColor: focused ? COLORS.activeText : COLORS.inactiveText,
 		// タイトルバー高さ。単位は px。フォーカスでは変えない
 		height: TITLE_BAR_OVERLAY_HEIGHT
 	};
@@ -268,18 +268,18 @@ export function resolveTitleBarOverlay(appearance: 'system' | 'dark' | 'light' =
  * @param {'system' | 'dark' | 'light'} [appearance='system'] 外観設定
  * @param {boolean} [focused] フォーカス中なら true
  */
-export function applyTitleBarOverlay(win: BrowserWindow, appearance: 'system' | 'dark' | 'light' = 'system', focused = win.isFocused()): void {
+export function ApplyTitleBarOverlay(win: BrowserWindow, appearance: 'system' | 'dark' | 'light' = 'system', focused = win.isFocused()): void {
 	// ----------------------------------------------
 	// フォーカスに合わせた色。非フォーカスは inactive 側
 	// ----------------------------------------------
-	const overlay = resolveTitleBarOverlay(appearance, focused);
+	const OVERLAY  = ResolveTitleBarOverlay(appearance, focused);
 	// color が未設定のときの背景。単位は #RRGGBB。通常は overlay.color が入る
-	const bgColor = overlay.color ?? '#ffffff';
+	const BG_COLOR = OVERLAY.color ?? '#ffffff';
 
 	try {
-		win.setBackgroundColor(bgColor);
+		win.setBackgroundColor(BG_COLOR);
 	} catch (error) {
-		logger.warn('Failed to apply window background color', {
+		LOGGER.Warn('Failed to apply window background color', {
 			// Error でなければ文字列化。メッセージが空のときもある
 			error: error instanceof Error ? error.message : String(error)
 		});
@@ -293,9 +293,9 @@ export function applyTitleBarOverlay(win: BrowserWindow, appearance: 'system' | 
 	}
 
 	try {
-		win.setTitleBarOverlay(overlay);
+		win.setTitleBarOverlay(OVERLAY);
 	} catch (error) {
-		logger.warn('Failed to apply title bar overlay', {
+		LOGGER.Warn('Failed to apply title bar overlay', {
 			// Error でなければ文字列化。メッセージが空のときもある
 			error: error instanceof Error ? error.message : String(error)
 		});
@@ -308,23 +308,23 @@ export function applyTitleBarOverlay(win: BrowserWindow, appearance: 'system' | 
  * @param {PaneCount | number} [paneCount=1] ペイン数
  * @returns {WindowSizeLimitValues} 制限値
  */
-export function getWindowSizeLimits(win?: BrowserWindow | null, paneCount: PaneCount | number = 1): WindowSizeLimitValues {
+export function GetWindowSizeLimits(win?: BrowserWindow | null, paneCount: PaneCount | number = 1): WindowSizeLimitValues {
 	// ウィンドウが無いときはプライマリ。あるときはその表示面の作業領域
-	const display           = win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay();
+	const DISPLAY                          = win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay();
 	// 作業領域の幅と高さ。単位は px。タスクバーは含まない
-	const { width, height } = display.workAreaSize;
+	const { width: WIDTH, height: HEIGHT } = DISPLAY.workAreaSize;
 	// ペイン数から決めた最小幅。単位は px。範囲外のペイン数は 1 から 3 へ丸まる
-	const minWidth          = getMinWindowWidthForPaneCount(paneCount);
+	const MIN_WIDTH                        = GetMinWindowWidthForPaneCount(paneCount);
 
 	return {
 		// これより狭くしない幅。単位は px
-		minWidth,
+		minWidth: MIN_WIDTH,
 		// これより低くしない高さ。単位は px。固定 480
 		minHeight: MIN_WINDOW_HEIGHT,
 		// 作業領域の幅が上限。単位は px。0 にはならない
-		maxWidth: width,
+		maxWidth: WIDTH,
 		// 作業領域の高さが上限。単位は px
-		maxHeight: height
+		maxHeight: HEIGHT
 	};
 }
 
@@ -335,7 +335,7 @@ export function getWindowSizeLimits(win?: BrowserWindow | null, paneCount: PaneC
  * @param {WindowSizeLimitValues} [limits] 制限値
  * @returns {{ width: number; height: number }} 丸め後サイズ
  */
-export function clampWindowSize(width: number, height: number, limits: WindowSizeLimitValues = getWindowSizeLimits()): { width: number; height: number } {
+export function ClampWindowSize(width: number, height: number, limits: WindowSizeLimitValues = GetWindowSizeLimits()): { width: number; height: number } {
 	return {
 		// 最小以上、最大以下へ丸めた幅。単位は px。NaN は丸めの結果が NaN のまま
 		width: Math.min(limits.maxWidth, Math.max(limits.minWidth, Math.round(width))),

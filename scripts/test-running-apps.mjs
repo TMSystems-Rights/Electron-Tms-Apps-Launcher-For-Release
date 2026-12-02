@@ -3,40 +3,40 @@
  * ファイルは書かない。終了コード 0 は成功、アサーション失敗は 1
  * @file
  */
-import assert from 'node:assert/strict';
+import ASSERT from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import path from 'node:path';
+import PATH from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// dist を require する関数。ESM からは createRequire で取る
-const require                                                                                                                                                  = createRequire(import.meta.url);
-// リポジトリルート。dist の一致判定をここから読む
-const rootDir                                                                                                                                                  = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-// 起動中プロセスと登録アプリの一致。ファイルは書かない
-const { areSameAppIds, getProfileDirectory, isExcludedScriptHost, isWindowsAppAliasPath, getBatchLaunchExecutable, matchRunningAppIds, normalizePathForMatch } = require(path.join(rootDir, 'dist', 'main', 'running-apps-match.js'));
-// Outlook クラシックを起動するか、前面化するか、再起動確認か
-const { getOutlookClassicLaunchAction, isOutlookClassicExecutable }                                                                                            = require(path.join(rootDir, 'dist', 'main', 'outlook-classic.js'));
+/** dist を require する関数。ESM からは createRequire で取る */
+const REQUIRE                                                                                                                                                                                                                                                                                                                             = createRequire(import.meta.url);
+/** リポジトリルート。dist の一致判定をここから読む */
+const ROOT_DIR                                                                                                                                                                                                                                                                                                                            = PATH.resolve(PATH.dirname(fileURLToPath(import.meta.url)), '..');
+/** 起動中プロセスと登録アプリの一致。ファイルは書かない */
+const { AreSameAppIds: ARE_SAME_APP_IDS, GetProfileDirectory: GET_PROFILE_DIRECTORY, IsExcludedScriptHost: IS_EXCLUDED_SCRIPT_HOST, IsWindowsAppAliasPath: IS_WINDOWS_APP_ALIAS_PATH, GetBatchLaunchExecutable: GET_BATCH_LAUNCH_EXECUTABLE, MatchRunningAppIds: MATCH_RUNNING_APP_IDS, NormalizePathForMatch: NORMALIZE_PATH_FOR_MATCH } = REQUIRE(PATH.join(ROOT_DIR, 'dist', 'main', 'running-apps-match.js'));
+/** Outlook クラシックを起動するか、前面化するか、再起動確認か */
+const { GetOutlookClassicLaunchAction: GET_OUTLOOK_CLASSIC_LAUNCH_ACTION, IsOutlookClassicExecutable: IS_OUTLOOK_CLASSIC_EXECUTABLE }                                                                                                                                                                                                     = REQUIRE(PATH.join(ROOT_DIR, 'dist', 'main', 'outlook-classic.js'));
 
-assert.equal(normalizePathForMatch(' "C:/Tools/App.exe" '), 'c:\\tools\\app.exe');
-assert.equal(isWindowsAppAliasPath('C:\\Users\\tester\\AppData\\Local\\Microsoft\\WindowsApps\\ms-teams.exe', 'C:\\Users\\tester\\AppData\\Local'), true);
-assert.equal(isWindowsAppAliasPath('C:\\Tools\\ms-teams.exe', 'C:\\Users\\tester'), false);
-assert.equal(isExcludedScriptHost('C:\\Windows\\System32\\cmd.exe'), true);
-assert.equal(isOutlookClassicExecutable('C:\\Program Files\\Microsoft Office\\root\\Office16\\OUTLOOK.EXE'), true);
-assert.equal(isOutlookClassicExecutable('C:\\Program Files\\WindowsApps\\Microsoft.OutlookForWindows\\olk.exe'), false);
-assert.equal(getOutlookClassicLaunchAction({ processIds: [], windows: [] }), 'launch');
-assert.equal(getOutlookClassicLaunchAction({ processIds: [100], windows: [] }), 'confirm-restart');
-assert.equal(
-	getOutlookClassicLaunchAction({
+ASSERT.equal(NORMALIZE_PATH_FOR_MATCH(' "C:/Tools/App.exe" '), 'c:\\tools\\app.exe');
+ASSERT.equal(IS_WINDOWS_APP_ALIAS_PATH('C:\\Users\\tester\\AppData\\Local\\Microsoft\\WindowsApps\\ms-teams.exe', 'C:\\Users\\tester\\AppData\\Local'), true);
+ASSERT.equal(IS_WINDOWS_APP_ALIAS_PATH('C:\\Tools\\ms-teams.exe', 'C:\\Users\\tester'), false);
+ASSERT.equal(IS_EXCLUDED_SCRIPT_HOST('C:\\Windows\\System32\\cmd.exe'), true);
+ASSERT.equal(IS_OUTLOOK_CLASSIC_EXECUTABLE('C:\\Program Files\\Microsoft Office\\root\\Office16\\OUTLOOK.EXE'), true);
+ASSERT.equal(IS_OUTLOOK_CLASSIC_EXECUTABLE('C:\\Program Files\\WindowsApps\\Microsoft.OutlookForWindows\\olk.exe'), false);
+ASSERT.equal(GET_OUTLOOK_CLASSIC_LAUNCH_ACTION({ processIds: [], windows: [] }), 'launch');
+ASSERT.equal(GET_OUTLOOK_CLASSIC_LAUNCH_ACTION({ processIds: [100], windows: [] }), 'confirm-restart');
+ASSERT.equal(
+	GET_OUTLOOK_CLASSIC_LAUNCH_ACTION({
 		processIds: [100],
 		windows: [{ pid: 100, hWnd: '123456', windowTitle: '受信トレイ - Outlook' }]
 	}),
 	'activate'
 );
-assert.equal(getBatchLaunchExecutable(['@echo off', 'set "FirefoxDebugFdeExe=C:\\Program Files\\Firefox Developer Edition\\firefox.exe"', 'start "" "%FirefoxDebugFdeExe%" -no-remote'].join('\n')), 'C:\\Program Files\\Firefox Developer Edition\\firefox.exe');
+ASSERT.equal(GET_BATCH_LAUNCH_EXECUTABLE(['@echo off', 'set "FirefoxDebugFdeExe=C:\\Program Files\\Firefox Developer Edition\\firefox.exe"', 'start "" "%FirefoxDebugFdeExe%" -no-remote'].join('\n')), 'C:\\Program Files\\Firefox Developer Edition\\firefox.exe');
 
-// 比較する登録アプリ。実行パスが空の件はウィンドウタイトルや AUMID で見る
-const registeredApps = [
+/** 比較する登録アプリ。実行パスが空の件はウィンドウタイトルや AUMID で見る */
+const REGISTERED_APPS = [
 	{ id: 'exact', executablePath: 'C:\\Tools\\Editor.exe', allowAliasFileNameFallback: false },
 	{ id: 'alias', executablePath: 'C:\\Users\\tester\\AppData\\Local\\Microsoft\\WindowsApps\\ms-teams.exe', allowAliasFileNameFallback: true },
 	{ id: 'same-name-no-fallback', executablePath: 'C:\\Other\\ms-teams.exe', allowAliasFileNameFallback: false },
@@ -54,8 +54,8 @@ const registeredApps = [
 	{ id: 'obsidian-launcher', executablePath: 'C:\\Windows\\System32\\cmd.exe', allowAliasFileNameFallback: false, windowTitle: 'Obsidian Backup Launcher' },
 	{ id: 'docker', executablePath: 'C:\\Program Files\\Docker\\Docker\\Docker Desktop.exe', allowAliasFileNameFallback: false, windowTitle: 'Docker Desktop' }
 ];
-// いま動いているプロセス。パスの大文字小文字やエイリアス先の違いを含む
-const processes      = [
+/** いま動いているプロセス。パスの大文字小文字やエイリアス先の違いを含む */
+const PROCESSES       = [
 	{ pid: 1, processName: 'Editor', executablePath: 'c:\\tools\\EDITOR.exe', commandLine: '', windowTitle: '', appUserModelId: '' },
 	{ pid: 2, processName: 'ms-teams', executablePath: 'C:\\Program Files\\WindowsApps\\MSTeams_1\\ms-teams.exe', commandLine: '', windowTitle: '', appUserModelId: '' },
 	{ pid: 3, processName: 'cmd', executablePath: 'C:\\Windows\\System32\\cmd.exe', commandLine: '', windowTitle: '', appUserModelId: '' },
@@ -69,14 +69,14 @@ const processes      = [
 ];
 
 // 値だけをクォートした形。ブラウザが作るショートカットの引数
-assert.equal(getProfileDirectory('--profile-directory="Profile 4"'), 'profile 4');
+ASSERT.equal(GET_PROFILE_DIRECTORY('--profile-directory="Profile 4"'), 'profile 4');
 // 引数全体をクォートした形。Node の spawn が空白を含む引数を渡すときにこうなる
-assert.equal(getProfileDirectory('"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" "--profile-directory=Profile 1"'), 'profile 1');
+ASSERT.equal(GET_PROFILE_DIRECTORY('"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" "--profile-directory=Profile 1"'), 'profile 1');
 // クォートしない形。空白の無いフォルダ名
-assert.equal(getProfileDirectory('msedge.exe --profile-directory=Default'), 'default');
-assert.deepEqual(matchRunningAppIds(registeredApps, processes), ['alias', 'console-title', 'docker', 'edge-profile-2', 'exact', 'firefox-developer', 'pidl', 'teams-alias']);
-assert.deepEqual(
-	matchRunningAppIds(registeredApps, [
+ASSERT.equal(GET_PROFILE_DIRECTORY('msedge.exe --profile-directory=Default'), 'default');
+ASSERT.deepEqual(MATCH_RUNNING_APP_IDS(REGISTERED_APPS, PROCESSES), ['alias', 'console-title', 'docker', 'edge-profile-2', 'exact', 'firefox-developer', 'pidl', 'teams-alias']);
+ASSERT.deepEqual(
+	MATCH_RUNNING_APP_IDS(REGISTERED_APPS, [
 		{
 			pid: 10,
 			processName: 'msedge',
@@ -88,8 +88,8 @@ assert.deepEqual(
 	]),
 	['edge-profile-1']
 );
-assert.deepEqual(
-	matchRunningAppIds(registeredApps, [
+ASSERT.deepEqual(
+	MATCH_RUNNING_APP_IDS(REGISTERED_APPS, [
 		{
 			pid: 12,
 			processName: 'msedge',
@@ -101,8 +101,8 @@ assert.deepEqual(
 	]),
 	['edge-profile-4']
 );
-assert.deepEqual(
-	matchRunningAppIds(registeredApps, [
+ASSERT.deepEqual(
+	MATCH_RUNNING_APP_IDS(REGISTERED_APPS, [
 		{
 			pid: 13,
 			processName: 'OUTLOOK',
@@ -114,8 +114,8 @@ assert.deepEqual(
 	]),
 	['outlook-classic']
 );
-assert.deepEqual(
-	matchRunningAppIds(registeredApps, [
+ASSERT.deepEqual(
+	MATCH_RUNNING_APP_IDS(REGISTERED_APPS, [
 		{
 			pid: 14,
 			processName: 'olk',
@@ -127,11 +127,11 @@ assert.deepEqual(
 	]),
 	['outlook-new']
 );
-// Teams の登録だけ。リンクとエイリアスの両方に当たることを見る
-const teamsRegisteredApps = registeredApps.filter((app) => app.id.startsWith('teams-'));
+/** Teams の登録だけ。リンクとエイリアスの両方に当たることを見る */
+const TEAMS_REGISTERED_APPS = REGISTERED_APPS.filter((app) => app.id.startsWith('teams-'));
 
-assert.deepEqual(
-	matchRunningAppIds(teamsRegisteredApps, [
+ASSERT.deepEqual(
+	MATCH_RUNNING_APP_IDS(TEAMS_REGISTERED_APPS, [
 		{
 			pid: 15,
 			processName: 'ms-teams',
@@ -144,8 +144,8 @@ assert.deepEqual(
 	['teams-alias', 'teams-link']
 );
 
-// Chrome のプロファイル別の登録。Chrome はタイトルにプロファイル名を出さないため、ウィンドウの AppUserModelID だけで判定できる
-const chromeProfileApps    = [
+/** Chrome のプロファイル別の登録。Chrome はタイトルにプロファイル名を出さないため、ウィンドウの AppUserModelID だけで判定できる */
+const CHROME_PROFILE_APPS    = [
 	{
 		// 登録アプリの ID
 		id                        : 'chrome-profile-1',
@@ -175,8 +175,8 @@ const chromeProfileApps    = [
 		appUserModelId            : 'Chrome.UserData.Profile2'
 	}
 ];
-// Chrome の Profile 1 のウィンドウ。プロファイル指定なしで起動したプロセスに属し、コマンドラインからはプロファイルが分からない
-const chromeProfile1Window = {
+/** Chrome の Profile 1 のウィンドウ。プロファイル指定なしで起動したプロセスに属し、コマンドラインからはプロファイルが分からない */
+const CHROME_PROFILE1_WINDOW = {
 	// プロセス ID
 	pid           : 16,
 	// プロセス名
@@ -192,12 +192,12 @@ const chromeProfile1Window = {
 };
 
 // ウィンドウの ID が読めれば、そのプロファイルの登録だけが起動中になる
-assert.deepEqual(matchRunningAppIds(chromeProfileApps, [chromeProfile1Window]), ['chrome-profile-1']);
+ASSERT.deepEqual(MATCH_RUNNING_APP_IDS(CHROME_PROFILE_APPS, [CHROME_PROFILE1_WINDOW]), ['chrome-profile-1']);
 // ID が空（PropVariant が 16 バイトだった頃の値）だと、タイトルにもコマンドラインにも手がかりが無く、どちらも起動中にならない
-assert.deepEqual(matchRunningAppIds(chromeProfileApps, [{ ...chromeProfile1Window, appUserModelId: '' }]), []);
+ASSERT.deepEqual(MATCH_RUNNING_APP_IDS(CHROME_PROFILE_APPS, [{ ...CHROME_PROFILE1_WINDOW, appUserModelId: '' }]), []);
 
-// Profile 1 のショートカットで起動した Edge のプロセスに、Profile 4 のウィンドウだけが残った状態。Profile 1 のウィンドウは閉じてある
-const edgeProfile4WindowInProfile1Process = {
+/** Profile 1 のショートカットで起動した Edge のプロセスに、Profile 4 のウィンドウだけが残った状態。Profile 1 のウィンドウは閉じてある */
+const EDGE_PROFILE4_WINDOW_IN_PROFILE1_PROCESS = {
 	// プロセス ID
 	pid           : 17,
 	// プロセス名
@@ -213,20 +213,20 @@ const edgeProfile4WindowInProfile1Process = {
 };
 
 // コマンドラインが Profile 1 でも、ウィンドウが Profile 4 なら Profile 4 の登録だけが起動中になる
-assert.deepEqual(matchRunningAppIds(registeredApps, [edgeProfile4WindowInProfile1Process]), ['edge-profile-4']);
+ASSERT.deepEqual(MATCH_RUNNING_APP_IDS(REGISTERED_APPS, [EDGE_PROFILE4_WINDOW_IN_PROFILE1_PROCESS]), ['edge-profile-4']);
 // AppUserModelID が空でも、タイトルのプロファイル名で Profile 4 の登録だけが起動中になる
-assert.deepEqual(matchRunningAppIds(registeredApps, [{ ...edgeProfile4WindowInProfile1Process, appUserModelId: '' }]), ['edge-profile-4']);
+ASSERT.deepEqual(MATCH_RUNNING_APP_IDS(REGISTERED_APPS, [{ ...EDGE_PROFILE4_WINDOW_IN_PROFILE1_PROCESS, appUserModelId: '' }]), ['edge-profile-4']);
 // AppUserModelID もタイトルのプロファイル名も無いと、コマンドラインに Profile 1 があっても起動中にならない
-assert.deepEqual(matchRunningAppIds(registeredApps, [{ ...edgeProfile4WindowInProfile1Process, windowTitle: 'Microsoft\u200b Edge', appUserModelId: '' }]), []);
+ASSERT.deepEqual(MATCH_RUNNING_APP_IDS(REGISTERED_APPS, [{ ...EDGE_PROFILE4_WINDOW_IN_PROFILE1_PROCESS, windowTitle: 'Microsoft\u200b Edge', appUserModelId: '' }]), []);
 
-// ウィンドウ列挙スクリプトのバイト列。ファイルは書かない
-const taskbarScriptBytes = readFileSync(path.join(rootDir, 'resources', 'get-taskbar-apps.ps1'));
+/** ウィンドウ列挙スクリプトのバイト列。ファイルは書かない */
+const TASKBAR_SCRIPT_BYTES = readFileSync(PATH.join(ROOT_DIR, 'resources', 'get-taskbar-apps.ps1'));
 
 // Windows PowerShell 5.1 が UTF-8 として読むよう、BOM で始まる
-assert.deepEqual([...taskbarScriptBytes.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
+ASSERT.deepEqual([...TASKBAR_SCRIPT_BYTES.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
 // PropVariant を x64 の PROPVARIANT と同じ 24 バイトで確保している。16 バイトだとウィンドウの AppUserModelID を読めない
-assert.match(taskbarScriptBytes.toString('utf8'), /\[StructLayout\(LayoutKind\.Explicit, Size = 24\)\]\s+private struct PropVariant/);
-assert.equal(areSameAppIds(['b', 'a'], ['a', 'b']), true);
-assert.equal(areSameAppIds(['a'], ['a', 'b']), false);
+ASSERT.match(TASKBAR_SCRIPT_BYTES.toString('utf8'), /\[StructLayout\(LayoutKind\.Explicit, Size = 24\)\]\s+private struct PropVariant/);
+ASSERT.equal(ARE_SAME_APP_IDS(['b', 'a'], ['a', 'b']), true);
+ASSERT.equal(ARE_SAME_APP_IDS(['a'], ['a', 'b']), false);
 
 console.log('Running app matching tests passed');

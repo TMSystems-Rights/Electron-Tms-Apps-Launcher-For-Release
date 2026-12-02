@@ -3,8 +3,8 @@
  * 呼び出し側は logger だけを使い、ログディレクトリの作成はこのファイルが行う
  * @file
  */
-import fs from 'node:fs';
-import path from 'node:path';
+import FS from 'node:fs';
+import PATH from 'node:path';
 import { app } from 'electron';
 
 /** ログレベル */
@@ -32,41 +32,41 @@ const LOG_LEVEL_PRIORITY: Record<LogLevel, number> = {
  * ログディレクトリのパスを取得する
  * @returns {string} ログディレクトリの絶対パス
  */
-function getLogDir(): string {
-	return path.join(app.getPath('userData'), 'logs');
+function GetLogDir(): string {
+	return PATH.join(app.getPath('userData'), 'logs');
 }
 
 /**
  * 今日のログファイル名を取得する
  * @returns {string} ログファイル名
  */
-function getTodayLogFileName(): string {
+function GetTodayLogFileName(): string {
 	// ローカル日付。UTC ではない。ファイル名の基準日
-	const now = new Date();
+	const NOW = new Date();
 	// 年。4 桁。単位は西暦
-	const y   = now.getFullYear();
+	const Y   = NOW.getFullYear();
 	// 月。1 始まりの 2 桁。単位は暦月。0 埋め
-	const m   = String(now.getMonth() + 1).padStart(2, '0');
+	const M   = String(NOW.getMonth() + 1).padStart(2, '0');
 	// 日。2 桁。単位は日。0 埋め
-	const d   = String(now.getDate()).padStart(2, '0');
+	const D   = String(NOW.getDate()).padStart(2, '0');
 
-	return `app-${y}${m}${d}.log`;
+	return `app-${Y}${M}${D}.log`;
 }
 
 /**
  * ログディレクトリを確保する
  */
-function ensureLogDir(): void {
+function EnsureLogDir(): void {
 	// ----------------------------------------------
 	// userData/logs の絶対パス。未作成でもパスは返す
 	// ----------------------------------------------
-	const logDir = getLogDir();
+	const LOG_DIR = GetLogDir();
 
 	// ----------------------------------------------
 	// ディレクトリが無いときだけ作る。既にあるときは何もしない
 	// ----------------------------------------------
-	if (!fs.existsSync(logDir)) {
-		fs.mkdirSync(logDir, {
+	if (!FS.existsSync(LOG_DIR)) {
+		FS.mkdirSync(LOG_DIR, {
 			// 親が無くてもまとめて作る
 			recursive: true
 		});
@@ -76,37 +76,37 @@ function ensureLogDir(): void {
 /**
  * 古いログファイルを削除する
  */
-function purgeOldLogs(): void {
+function PurgeOldLogs(): void {
 	// userData/logs。ディレクトリが無くてもパスは決まる
-	const logDir = getLogDir();
+	const LOG_DIR = GetLogDir();
 
 	// ログディレクトリが無い。消す対象も無い
-	if (!fs.existsSync(logDir)) {
+	if (!FS.existsSync(LOG_DIR)) {
 		return;
 	}
 
-	// ----------------------------------------------
+	// ---------------------------------------------------
 	// 今から保持日数を引いた期限。単位は ms。これより古い mtime を消す
-	// ----------------------------------------------
-	const cutoff = Date.now() - LOG_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+	// ---------------------------------------------------
+	const CUTOFF = Date.now() - LOG_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 	// ディレクトリ直下の名前。空なら何も消さない
-	const files  = fs.readdirSync(logDir);
+	const FILES  = FS.readdirSync(LOG_DIR);
 
 	// 1 件の名前。app- かつ .log の両方を満たすものだけが削除候補
-	for (const file of files) {
+	for (const FILE of FILES) {
 		// app- で始まらないか、.log で終わらないか。どちらかで対象外。両方一致したときだけ時刻を見る
-		if (!file.startsWith('app-') || !file.endsWith('.log')) {
+		if (!FILE.startsWith('app-') || !FILE.endsWith('.log')) {
 			continue;
 		}
 
 		// ログファイルの絶対パス。親は logDir 固定
-		const filePath = path.join(logDir, file);
+		const FILE_PATH = PATH.join(LOG_DIR, FILE);
 		// 更新時刻を見る。単位は ms。読めないときは例外になる
-		const stat     = fs.statSync(filePath);
+		const STAT      = FS.statSync(FILE_PATH);
 
 		// 更新時刻が期限より前。同じ時刻は残す
-		if (stat.mtimeMs < cutoff) {
-			fs.unlinkSync(filePath);
+		if (STAT.mtimeMs < CUTOFF) {
+			FS.unlinkSync(FILE_PATH);
 		}
 	}
 }
@@ -116,7 +116,7 @@ function purgeOldLogs(): void {
  * @param {LogLevel} level ログレベル
  * @returns {boolean} 出力対象なら true
  */
-function shouldLog(level: LogLevel): boolean {
+function ShouldLog(level: LogLevel): boolean {
 	return LOG_LEVEL_PRIORITY[level] >= LOG_LEVEL_PRIORITY[minLogLevel];
 }
 
@@ -127,39 +127,39 @@ function shouldLog(level: LogLevel): boolean {
  * @param {string} message メッセージ
  * @param {Record<string, unknown>} [context] 追加コンテキスト
  */
-function writeLog(level: LogLevel, processName: 'main' | 'renderer', message: string, context?: Record<string, unknown>): void {
+function WriteLog(level: LogLevel, processName: 'main' | 'renderer', message: string, context?: Record<string, unknown>): void {
 	// 最小レベル未満。ディレクトリもファイルも触らない
-	if (!shouldLog(level)) {
+	if (!ShouldLog(level)) {
 		return;
 	}
 
-	ensureLogDir();
+	EnsureLogDir();
 
 	// ----------------------------------------------
 	// ISO 時刻の 1 行を、今日のログファイルへ追記する
 	// ----------------------------------------------
-	const timestamp  = new Date().toISOString();
+	const TIMESTAMP   = new Date().toISOString();
 	// context が未指定または falsy のときは空。あるときは前置空白付き JSON
-	const contextStr = context ? ` ${JSON.stringify(context)}` : '';
+	const CONTEXT_STR = context ? ` ${JSON.stringify(context)}` : '';
 	// 1 レコード。末尾は改行。context が空でもレベルと本文は残る
-	const line       = `[${timestamp}] [${level}] [${processName}] ${message}${contextStr}\n`;
+	const LINE        = `[${TIMESTAMP}] [${level}] [${processName}] ${message}${CONTEXT_STR}\n`;
 	// 今日のログの絶対パス。日付が変わると別ファイル
-	const logPath    = path.join(getLogDir(), getTodayLogFileName());
+	const LOG_PATH    = PATH.join(GetLogDir(), GetTodayLogFileName());
 
-	fs.appendFileSync(logPath, line, 'utf8');
+	FS.appendFileSync(LOG_PATH, LINE, 'utf8');
 }
 
 /**
  * ロガー API
  */
-export const logger = {
+export const LOGGER = {
 	/**
 	 * ERROR ログ
 	 * @param {string} message メッセージ
 	 * @param {Record<string, unknown>} [context] コンテキスト
 	 */
-	error(message: string, context?: Record<string, unknown>): void {
-		writeLog('ERROR', 'main', message, context);
+	Error(message: string, context?: Record<string, unknown>): void {
+		WriteLog('ERROR', 'main', message, context);
 	},
 
 	/**
@@ -167,8 +167,8 @@ export const logger = {
 	 * @param {string} message メッセージ
 	 * @param {Record<string, unknown>} [context] コンテキスト
 	 */
-	warn(message: string, context?: Record<string, unknown>): void {
-		writeLog('WARN', 'main', message, context);
+	Warn(message: string, context?: Record<string, unknown>): void {
+		WriteLog('WARN', 'main', message, context);
 	},
 
 	/**
@@ -176,8 +176,8 @@ export const logger = {
 	 * @param {string} message メッセージ
 	 * @param {Record<string, unknown>} [context] コンテキスト
 	 */
-	info(message: string, context?: Record<string, unknown>): void {
-		writeLog('INFO', 'main', message, context);
+	Info(message: string, context?: Record<string, unknown>): void {
+		WriteLog('INFO', 'main', message, context);
 	},
 
 	/**
@@ -185,14 +185,14 @@ export const logger = {
 	 * @param {string} message メッセージ
 	 * @param {Record<string, unknown>} [context] コンテキスト
 	 */
-	debug(message: string, context?: Record<string, unknown>): void {
-		writeLog('DEBUG', 'main', message, context);
+	Debug(message: string, context?: Record<string, unknown>): void {
+		WriteLog('DEBUG', 'main', message, context);
 	},
 
 	/**
 	 * 起動時のログ初期化
 	 */
-	init(): void {
+	Init(): void {
 		// 環境変数がちょうど DEBUG のときだけしきい値を下げる。未設定や別の値は INFO のまま
 		if (process.env.APP_LAUNCHER_LOG_LEVEL === 'DEBUG') {
 			minLogLevel = 'DEBUG';
@@ -201,9 +201,9 @@ export const logger = {
 		// ----------------------------------------------
 		// ディレクトリを作り、期限切れを消してから開始を記録する
 		// ----------------------------------------------
-		ensureLogDir();
-		purgeOldLogs();
-		logger.info('Logger initialized');
+		EnsureLogDir();
+		PurgeOldLogs();
+		LOGGER.Info('Logger initialized');
 	},
 
 	/**
@@ -212,7 +212,7 @@ export const logger = {
 	 * @param {string} message メッセージ
 	 * @param {Record<string, unknown>} [context] コンテキスト
 	 */
-	fromRenderer(level: LogLevel, message: string, context?: Record<string, unknown>): void {
-		writeLog(level, 'renderer', message, context);
+	FromRenderer(level: LogLevel, message: string, context?: Record<string, unknown>): void {
+		WriteLog(level, 'renderer', message, context);
 	}
 };

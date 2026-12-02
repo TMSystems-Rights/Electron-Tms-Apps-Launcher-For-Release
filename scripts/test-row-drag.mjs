@@ -3,27 +3,27 @@
  * 一時 userData 以外は変更しない。終了コード 0 は成功、失敗は 1
  * @file
  */
-import path from 'node:path';
-import fs from 'node:fs';
-import os from 'node:os';
+import PATH from 'node:path';
+import FS from 'node:fs';
+import OS from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow } from 'electron';
-import { registerIpcHandlers } from '../dist/main/ipc.js';
+import { RegisterIpcHandlers } from '../dist/main/ipc.js';
 
 app.disableHardwareAcceleration();
 app.commandLine.appendSwitch('disable-gpu');
 
-// リポジトリルート。dist の画面と preload をここから読む
-const rootDir     = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-// このテスト専用の userData。本番の保存先は指さない
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tms-app-launcher-row-drag-'));
-// launcher-data.json を置く data。userData の直下
-const dataDir     = path.join(userDataDir, 'data');
+/** リポジトリルート。dist の画面と preload をここから読む */
+const ROOT_DIR      = PATH.resolve(PATH.dirname(fileURLToPath(import.meta.url)), '..');
+/** このテスト専用の userData。本番の保存先は指さない */
+const USER_DATA_DIR = FS.mkdtempSync(PATH.join(OS.tmpdir(), 'tms-app-launcher-row-drag-'));
+/** launcher-data.json を置く data。userData の直下 */
+const DATA_DIR      = PATH.join(USER_DATA_DIR, 'data');
 
-app.setPath('userData', userDataDir);
-fs.mkdirSync(dataDir, { recursive: true });
-fs.writeFileSync(
-	path.join(dataDir, 'launcher-data.json'),
+app.setPath('userData', USER_DATA_DIR);
+FS.mkdirSync(DATA_DIR, { recursive: true });
+FS.writeFileSync(
+	PATH.join(DATA_DIR, 'launcher-data.json'),
 	JSON.stringify(
 		{
 			schemaVersion: 1,
@@ -51,10 +51,10 @@ fs.writeFileSync(
 
 app.whenReady()
 	.then(async () => {
-		registerIpcHandlers();
+		RegisterIpcHandlers();
 
 		// 画面を載せる非表示ウィンドウ。テストが終わったら破棄する
-		const win = new BrowserWindow({
+		const WIN = new BrowserWindow({
 			// テスト中はウィンドウを出さない
 			show: false,
 			// ランチャー本体と同じタイトルバーなし
@@ -62,7 +62,7 @@ app.whenReady()
 			// 描画プロセスの隔離。preload だけが launcherApi を渡す
 			webPreferences: {
 				// ビルド済み preload
-				preload: path.join(rootDir, 'dist/preload/preload.js'),
+				preload: PATH.join(ROOT_DIR, 'dist/preload/preload.js'),
 				// ページから Node を直接触らせない
 				contextIsolation: true,
 				// レンダラーをサンドボックスにする
@@ -70,55 +70,55 @@ app.whenReady()
 			}
 		});
 
-		await win.loadFile(path.join(rootDir, 'dist/renderer/index.html'));
+		await WIN.loadFile(PATH.join(ROOT_DIR, 'dist/renderer/index.html'));
 		await new Promise((resolve) => setTimeout(resolve, 1500));
 
 		// ページ内で並べ替えを実行した結果。失敗時は error が入る
-		const result = await win.webContents.executeJavaScript(`(async () => {
+		const RESULT = await WIN.webContents.executeJavaScript(`(async () => {
 		// 画面上のアプリ行。2 件未満では入れ替えを見ない
-		const rows = [...document.querySelectorAll('.tms-al-app-row')];
+		const ROWS = [...document.querySelectorAll('.tms-al-app-row')];
 		// 行が 2 件未満では入れ替えを検証できない
-		if (rows.length < 2) return {
+		if (ROWS.length < 2) return {
 			// 失敗理由。行数が足りない
 			error: 'need 2+ rows',
 			// 実際の行数
-			count: rows.length
+			count: ROWS.length
 		};
 
 		// 先頭行。これをリストの末尾側へ動かす
-		const first = rows[0];
+		const FIRST = ROWS[0];
 		// 移動前のアプリ ID。DOM 順
-		const before = rows.map((r) => r.getAttribute('data-app-id'));
+		const BEFORE = ROWS.map((r) => r.getAttribute('data-app-id'));
 		// 行の親リスト。無いときは並べ替えできない
-		const list = first.parentElement;
+		const LIST = FIRST.parentElement;
 		// 行の親リストが無いときは並べ替えできない
-		if (!list) return {
+		if (!LIST) return {
 			// 失敗理由。アプリ一覧が無い
 			error: 'no app list'
 		};
 
-		TMS_AL.RowDrag._placeInList(list, first, 10000, '.tms-al-app-row');
+		TMS_AL.RowDrag._placeInList(LIST, FIRST, 10000, '.tms-al-app-row');
 		await TMS_AL.ScreenMain.RecalculateOrdersFromDom();
 
 		// 移動後のアプリ ID。DOM 順。先頭が変わっていれば成功
-		const after = [...document.querySelectorAll('.tms-al-app-row')].map((r) => r.getAttribute('data-app-id'));
+		const AFTER = [...document.querySelectorAll('.tms-al-app-row')].map((r) => r.getAttribute('data-app-id'));
 		return {
 			// 移動前の ID 順
-			before,
+			before: BEFORE,
 			// 移動後の ID 順
-			after,
+			after: AFTER,
 			// 先頭 ID が変わったか。変わらなければ失敗
-			moved: before[0] !== after[0],
+			moved: BEFORE[0] !== AFTER[0],
 		};
 	})()`);
 
 		// 失敗、または先頭行が動いていないときはテスト失敗。どちらか一方で足りる
-		if (result.error || !result.moved) {
-			throw new Error(`Row drag test failed: ${JSON.stringify(result)}`);
+		if (RESULT.error || !RESULT.moved) {
+			throw new Error(`Row drag test failed: ${JSON.stringify(RESULT)}`);
 		}
 
 		console.log('Row drag test passed');
-		win.destroy();
+		WIN.destroy();
 		app.quit();
 	})
 	.catch((error) => {

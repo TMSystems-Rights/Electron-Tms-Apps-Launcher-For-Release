@@ -3,15 +3,15 @@
  * 画面状態は持たず、正規化済みのデータと成否を返す
  * @file
  */
-import fs from 'node:fs';
-import path from 'node:path';
+import FS from 'node:fs';
+import PATH from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { BrowserWindow } from 'electron';
 import { app } from 'electron';
-import { logger } from './logger';
-import { resolveDefaultDataDir } from './portable-mode';
-import { isPortableRuntime } from './portable-runtime';
-import { clampWindowSize, getWindowSizeLimits } from './window';
+import { LOGGER } from './logger';
+import { ResolveDefaultDataDir } from './portable-mode';
+import { IsPortableRuntime } from './portable-runtime';
+import { ClampWindowSize, GetWindowSizeLimits } from './window';
 import type { AppConfig, ConfigInfo, LauncherData, LauncherPane, LauncherSettings, LoadDataResult, MigrateDataDirResult, PaneCount, SaveResult } from './types';
 
 /** 現行スキーマバージョン */
@@ -20,10 +20,13 @@ export const CURRENT_SCHEMA_VERSION = 1;
 /** バックアップ保持世代数 */
 const BACKUP_RETENTION_COUNT = 10;
 
-/** デフォルトの launcher-data */
-export function createDefaultLauncherData(): LauncherData {
+/**
+ * デフォルトの launcher-data を作る
+ * @returns {LauncherData} 未分類グループだけを持つ初期データ
+ */
+export function CreateDefaultLauncherData(): LauncherData {
 	// 未分類グループの ID。保存のたびに新規にはしない
-	const uncategorizedId = `g-${randomUUID()}`;
+	const UNCATEGORIZED_ID = `g-${randomUUID()}`;
 
 	return {
 		// この初期データのスキーマ
@@ -54,7 +57,7 @@ export function createDefaultLauncherData(): LauncherData {
 		groups: [
 			{
 				// 未分類グループの ID
-				id: uncategorizedId,
+				id: UNCATEGORIZED_ID,
 				// 表示名
 				name: '未分類',
 				// 並び順。大きいほど後ろ
@@ -73,7 +76,7 @@ export function createDefaultLauncherData(): LauncherData {
  * @param {LauncherSettings} settings 設定
  * @returns {PaneCount} ペイン数
  */
-function resolvePaneCount(settings: LauncherSettings): PaneCount {
+function ResolvePaneCount(settings: LauncherSettings): PaneCount {
 	// 1、2、3 のいずれかのペイン数が保存されている
 	if (settings.paneCount === 1 || settings.paneCount === 2 || settings.paneCount === 3) {
 		return settings.paneCount;
@@ -93,12 +96,12 @@ function resolvePaneCount(settings: LauncherSettings): PaneCount {
  * @param {PaneCount} paneCount ペイン数
  * @returns {LauncherPane} 正規化後ペイン
  */
-function resolveUncategorizedPane(pane: LauncherPane | undefined, paneCount: PaneCount): LauncherPane {
+function ResolveUncategorizedPane(pane: LauncherPane | undefined, paneCount: PaneCount): LauncherPane {
 	// そのペイン数で選べる位置。3 未満に中央は無い
-	const validPanes: LauncherPane[] = paneCount >= 3 ? ['left', 'center', 'right'] : ['left', 'right'];
+	const VALID_PANES: LauncherPane[] = paneCount >= 3 ? ['left', 'center', 'right'] : ['left', 'right'];
 
 	// 保存値がそのペイン数で有効である
-	if (pane && validPanes.includes(pane)) {
+	if (pane && VALID_PANES.includes(pane)) {
 		return pane;
 	}
 
@@ -111,12 +114,12 @@ function resolveUncategorizedPane(pane: LauncherPane | undefined, paneCount: Pan
  * @param {PaneCount} paneCount ペイン数
  * @returns {LauncherPane} 正規化後ペイン
  */
-function resolveGroupPane(pane: LauncherPane | undefined, paneCount: PaneCount): LauncherPane {
+function ResolveGroupPane(pane: LauncherPane | undefined, paneCount: PaneCount): LauncherPane {
 	// そのペイン数で選べる位置。3 未満に中央は無い
-	const validPanes: LauncherPane[] = paneCount >= 3 ? ['left', 'center', 'right'] : ['left', 'right'];
+	const VALID_PANES: LauncherPane[] = paneCount >= 3 ? ['left', 'center', 'right'] : ['left', 'right'];
 
 	// 保存値がそのペイン数で有効である
-	if (pane && validPanes.includes(pane)) {
+	if (pane && VALID_PANES.includes(pane)) {
 		return pane;
 	}
 
@@ -133,26 +136,26 @@ function resolveGroupPane(pane: LauncherPane | undefined, paneCount: PaneCount):
  * @param {LauncherSettings} settings 設定
  * @returns {LauncherSettings} 正規化後設定
  */
-function normalizeSettings(settings: LauncherSettings): LauncherSettings {
+function NormalizeSettings(settings: LauncherSettings): LauncherSettings {
 	// 欠落フィールドを埋める既定値
-	const defaults  = createDefaultLauncherData().settings;
+	const DEFAULTS   = CreateDefaultLauncherData().settings;
 	// 旧形式を含めて決めたペイン数
-	const paneCount = resolvePaneCount({ ...defaults, ...settings });
+	const PANE_COUNT = ResolvePaneCount({ ...DEFAULTS, ...settings });
 
 	return {
-		...defaults,
+		...DEFAULTS,
 		...settings,
 		// 幅と高さ。欠落側は既定値
 		window: {
-			...defaults.window,
+			...DEFAULTS.window,
 			...settings.window
 		},
 		// サイズ記憶の指定。未設定は記憶しない
 		rememberWindowSizeOnLaunch: settings.rememberWindowSizeOnLaunch ?? false,
 		// 旧形式を含めて決めたペイン数
-		paneCount,
+		paneCount: PANE_COUNT,
 		// 未分類グループのペイン。無効値は左
-		uncategorizedPane: resolveUncategorizedPane(settings.uncategorizedPane, paneCount),
+		uncategorizedPane: ResolveUncategorizedPane(settings.uncategorizedPane, PANE_COUNT),
 		// グループごとの展開状態。未設定は空
 		groupExpandedStates: settings.groupExpandedStates ?? {}
 	};
@@ -163,31 +166,31 @@ function normalizeSettings(settings: LauncherSettings): LauncherSettings {
  * @param {LauncherData} data データ
  * @returns {LauncherData} 正規化後データ
  */
-function normalizeLauncherData(data: LauncherData): LauncherData {
+function NormalizeLauncherData(data: LauncherData): LauncherData {
 	// ----------------------------------------------
 	// 設定、展開状態、グループのペインをそろえる
 	// ----------------------------------------------
-	data.settings = normalizeSettings(data.settings);
+	data.settings = NormalizeSettings(data.settings);
 
 	// 正規化後のペイン数
-	const paneCount = data.settings.paneCount;
+	const PANE_COUNT = data.settings.paneCount;
 	// 残っているグループ ID。展開状態の掃除に使う
-	const validIds  = new Set(data.groups.map((group) => group.id));
+	const VALID_IDS  = new Set(data.groups.map((group) => group.id));
 
 	// グループの展開状態が保存されている
 	if (data.settings.groupExpandedStates) {
-		for (const groupId of Object.keys(data.settings.groupExpandedStates)) {
+		for (const GROUP_ID of Object.keys(data.settings.groupExpandedStates)) {
 			// 対応するグループが消えている
-			if (!validIds.has(groupId)) {
-				delete data.settings.groupExpandedStates[groupId];
+			if (!VALID_IDS.has(GROUP_ID)) {
+				delete data.settings.groupExpandedStates[GROUP_ID];
 			}
 		}
 	}
 
-	for (const group of data.groups) {
+	for (const GROUP of data.groups) {
 		// 未分類以外はペイン数に合わせて所属を直す
-		if (!group.isUncategorized) {
-			group.pane = resolveGroupPane(group.pane, paneCount);
+		if (!GROUP.isUncategorized) {
+			GROUP.pane = ResolveGroupPane(GROUP.pane, PANE_COUNT);
 		}
 	}
 
@@ -198,122 +201,122 @@ function normalizeLauncherData(data: LauncherData): LauncherData {
  * app-config.json のパス（固定位置）
  * @returns {string} 絶対パス
  */
-export function getAppConfigPath(): string {
-	return path.join(app.getPath('userData'), 'app-config.json');
+export function GetAppConfigPath(): string {
+	return PATH.join(app.getPath('userData'), 'app-config.json');
 }
 
 /**
  * 既定 dataDir パス
  * @returns {string} 絶対パス
  */
-export function getDefaultDataDir(): string {
-	return resolveDefaultDataDir(app.getPath('userData'), isPortableRuntime());
+export function GetDefaultDataDir(): string {
+	return ResolveDefaultDataDir(app.getPath('userData'), IsPortableRuntime());
 }
 
 /**
  * app-config.json を読み込む（存在しなければ作成）
  * @returns {AppConfig} 設定
  */
-export function loadAppConfig(): AppConfig {
+export function LoadAppConfig(): AppConfig {
 	// ポータブル実行では dataDir を userData に固定する
-	if (isPortableRuntime()) {
-		return loadPortableAppConfig();
+	if (IsPortableRuntime()) {
+		return LoadPortableAppConfig();
 	}
 
 	// app-config.json の絶対パス
-	const configPath = getAppConfigPath();
+	const CONFIG_PATH = GetAppConfigPath();
 
 	// 設定ファイルがまだ無い
-	if (!fs.existsSync(configPath)) {
+	if (!FS.existsSync(CONFIG_PATH)) {
 		// 初回に書く既定の保存先
-		const defaultConfig: AppConfig = {
+		const DEFAULT_CONFIG: AppConfig = {
 			// 現行スキーマ
 			schemaVersion: CURRENT_SCHEMA_VERSION,
 			// 既定のデータディレクトリ
-			dataDir: getDefaultDataDir()
+			dataDir: GetDefaultDataDir()
 		};
 
-		saveAppConfig(defaultConfig);
-		return defaultConfig;
+		SaveAppConfig(DEFAULT_CONFIG);
+		return DEFAULT_CONFIG;
 	}
 
 	// ファイルの生テキスト
-	const raw    = fs.readFileSync(configPath, 'utf8');
+	const RAW    = FS.readFileSync(CONFIG_PATH, 'utf8');
 	// 解析した設定。dataDir が欠けることがある
-	const parsed = JSON.parse(raw) as AppConfig;
+	const PARSED = JSON.parse(RAW) as AppConfig;
 
 	// 保存先が空である
-	if (!parsed.dataDir) {
-		parsed.dataDir = getDefaultDataDir();
+	if (!PARSED.dataDir) {
+		PARSED.dataDir = GetDefaultDataDir();
 	}
 
-	return parsed;
+	return PARSED;
 }
 
 /**
  * ポータブル版の app-config を読み込む。dataDir は常に userData へ固定する
  * @returns {AppConfig} 設定
  */
-function loadPortableAppConfig(): AppConfig {
+function LoadPortableAppConfig(): AppConfig {
 	// ポータブル版で使う dataDir。常に userData
-	const portableDataDir   = getDefaultDataDir();
+	const PORTABLE_DATA_DIR = GetDefaultDataDir();
 	// 書き戻す設定。dataDir は固定
-	const config: AppConfig = {
+	const CONFIG: AppConfig = {
 		// 現行スキーマ
 		schemaVersion: CURRENT_SCHEMA_VERSION,
 		// ポータブル版のデータディレクトリ
-		dataDir: portableDataDir
+		dataDir: PORTABLE_DATA_DIR
 	};
 	// app-config.json の絶対パス
-	const configPath        = getAppConfigPath();
+	const CONFIG_PATH       = GetAppConfigPath();
 
 	// 設定ファイルがまだ無い
-	if (!fs.existsSync(configPath)) {
-		saveAppConfig(config);
-		return config;
+	if (!FS.existsSync(CONFIG_PATH)) {
+		SaveAppConfig(CONFIG);
+		return CONFIG;
 	}
 
 	try {
 		// 既存ファイルの設定。壊れていれば catch へ落ちる
-		const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8')) as AppConfig;
+		const PARSED = JSON.parse(FS.readFileSync(CONFIG_PATH, 'utf8')) as AppConfig;
 
 		// 保存先があり、かつポータブルの dataDir と違う
-		if (parsed.dataDir && path.resolve(parsed.dataDir) !== path.resolve(portableDataDir)) {
-			logger.warn('Ignoring non-portable dataDir in portable mode', {
+		if (PARSED.dataDir && PATH.resolve(PARSED.dataDir) !== PATH.resolve(PORTABLE_DATA_DIR)) {
+			LOGGER.Warn('Ignoring non-portable dataDir in portable mode', {
 				// 無視した保存先
-				ignored: parsed.dataDir,
+				ignored: PARSED.dataDir,
 				// 実際に使う保存先
-				dataDir: portableDataDir
+				dataDir: PORTABLE_DATA_DIR
 			});
-			saveAppConfig(config);
+			SaveAppConfig(CONFIG);
 		}
 	} catch (error) {
-		logger.warn('Failed to parse portable app-config.json', {
+		LOGGER.Warn('Failed to parse portable app-config.json', {
 			// 解析失敗の理由。Error 以外は文字列化する
 			error: error instanceof Error ? error.message : String(error)
 		});
-		saveAppConfig(config);
+		SaveAppConfig(CONFIG);
 	}
 
-	return config;
+	return CONFIG;
 }
 
 /**
  * app-config.json をアトミック保存する
  * @param {AppConfig} config 設定
  */
-export function saveAppConfig(config: AppConfig): void {
+export function SaveAppConfig(config: AppConfig): void {
 	// app-config.json の絶対パス
-	const configPath = getAppConfigPath();
+	const CONFIG_PATH = GetAppConfigPath();
 	// 設定ファイルの親ディレクトリ
-	const configDir  = path.dirname(configPath);
+	const CONFIG_DIR  = PATH.dirname(CONFIG_PATH);
 
 	// 親ディレクトリがまだ無い
-	if (!fs.existsSync(configDir)) {
-		fs.mkdirSync(configDir, { recursive: true });
+	if (!FS.existsSync(CONFIG_DIR)) {
+		FS.mkdirSync(CONFIG_DIR, { recursive: true });
 	}
 
-	writeJsonAtomic(configPath, config);
+	WriteJsonAtomic(CONFIG_PATH, config);
 }
 
 /**
@@ -321,8 +324,8 @@ export function saveAppConfig(config: AppConfig): void {
  * @param {string} dataDir データディレクトリ
  * @returns {string} 絶対パス
  */
-export function getLauncherDataPath(dataDir: string): string {
-	return path.join(dataDir, 'launcher-data.json');
+export function GetLauncherDataPath(dataDir: string): string {
+	return PATH.join(dataDir, 'launcher-data.json');
 }
 
 /**
@@ -330,8 +333,8 @@ export function getLauncherDataPath(dataDir: string): string {
  * @param {string} dataDir データディレクトリ
  * @returns {string} 絶対パス
  */
-function getBackupDir(dataDir: string): string {
-	return path.join(dataDir, 'backups');
+function GetBackupDir(dataDir: string): string {
+	return PATH.join(dataDir, 'backups');
 }
 
 /**
@@ -339,84 +342,84 @@ function getBackupDir(dataDir: string): string {
  * @param {string} filePath 保存先
  * @param {unknown} data 保存データ
  */
-function writeJsonAtomic(filePath: string, data: unknown): void {
+function WriteJsonAtomic(filePath: string, data: unknown): void {
 	// 保存先の親ディレクトリ
-	const dir      = path.dirname(filePath);
+	const DIR       = PATH.dirname(filePath);
 	// 置換前に書く一時ファイル。プロセス ID で衝突を避ける
-	const tempPath = `${filePath}.${process.pid}.tmp`;
+	const TEMP_PATH = `${filePath}.${process.pid}.tmp`;
 
 	// 親ディレクトリがまだ無い
-	if (!fs.existsSync(dir)) {
-		fs.mkdirSync(dir, { recursive: true });
+	if (!FS.existsSync(DIR)) {
+		FS.mkdirSync(DIR, { recursive: true });
 	}
 
 	// 末尾改行付きの JSON
-	const content = `${JSON.stringify(data, null, 2)}\n`;
+	const CONTENT = `${JSON.stringify(data, null, 2)}\n`;
 	// 一時ファイルのファイル記述子
-	const fd      = fs.openSync(tempPath, 'w');
+	const FD      = FS.openSync(TEMP_PATH, 'w');
 
 	try {
-		fs.writeSync(fd, content, 0, 'utf8');
-		fs.fsyncSync(fd);
+		FS.writeSync(FD, CONTENT, 0, 'utf8');
+		FS.fsyncSync(FD);
 	} finally {
-		fs.closeSync(fd);
+		FS.closeSync(FD);
 	}
 
-	fs.renameSync(tempPath, filePath);
+	FS.renameSync(TEMP_PATH, filePath);
 }
 
 /**
  * バックアップを作成する
  * @param {string} dataPath launcher-data.json パス
  */
-function createBackup(dataPath: string): void {
+function CreateBackup(dataPath: string): void {
 	// まだ保存ファイルが無い
-	if (!fs.existsSync(dataPath)) {
+	if (!FS.existsSync(dataPath)) {
 		return;
 	}
 
 	// launcher-data.json の親ディレクトリ
-	const dataDir   = path.dirname(dataPath);
+	const DATA_DIR   = PATH.dirname(dataPath);
 	// 世代バックアップのディレクトリ
-	const backupDir = getBackupDir(dataDir);
+	const BACKUP_DIR = GetBackupDir(DATA_DIR);
 
 	// バックアップ先がまだ無い
-	if (!fs.existsSync(backupDir)) {
-		fs.mkdirSync(backupDir, { recursive: true });
+	if (!FS.existsSync(BACKUP_DIR)) {
+		FS.mkdirSync(BACKUP_DIR, { recursive: true });
 	}
 
 	// ファイル名に使う現在時刻
-	const now   = new Date();
+	const NOW   = new Date();
 	// 年月日時分秒。月日と時分秒は 2 桁
-	const stamp = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('') + '-' + [String(now.getHours()).padStart(2, '0'), String(now.getMinutes()).padStart(2, '0'), String(now.getSeconds()).padStart(2, '0')].join('');
+	const STAMP = [NOW.getFullYear(), String(NOW.getMonth() + 1).padStart(2, '0'), String(NOW.getDate()).padStart(2, '0')].join('') + '-' + [String(NOW.getHours()).padStart(2, '0'), String(NOW.getMinutes()).padStart(2, '0'), String(NOW.getSeconds()).padStart(2, '0')].join('');
 
 	// 今回のバックアップファイル
-	const backupPath = path.join(backupDir, `launcher-data.${stamp}.json`);
-	fs.copyFileSync(dataPath, backupPath);
-	purgeOldBackups(backupDir);
+	const BACKUP_PATH = PATH.join(BACKUP_DIR, `launcher-data.${STAMP}.json`);
+	FS.copyFileSync(dataPath, BACKUP_PATH);
+	PurgeOldBackups(BACKUP_DIR);
 }
 
 /**
  * 古いバックアップを削除する
  * @param {string} backupDir バックアップディレクトリ
  */
-function purgeOldBackups(backupDir: string): void {
+function PurgeOldBackups(backupDir: string): void {
 	// 新しい順に並べたバックアップファイル
-	const files = fs
+	const FILES = FS
 		.readdirSync(backupDir)
 		.filter((f) => f.startsWith('launcher-data.') && f.endsWith('.json'))
 		.map((f) => ({
 			// ファイル名
 			name: f,
 			// バックアップの絶対パス
-			path: path.join(backupDir, f),
+			path: PATH.join(backupDir, f),
 			// 更新時刻。単位はミリ秒。新しい順の並べ替えに使う
-			mtime: fs.statSync(path.join(backupDir, f)).mtimeMs
+			mtime: FS.statSync(PATH.join(backupDir, f)).mtimeMs
 		}))
 		.sort((a, b) => b.mtime - a.mtime);
 
-	for (const file of files.slice(BACKUP_RETENTION_COUNT)) {
-		fs.unlinkSync(file.path);
+	for (const FILE of FILES.slice(BACKUP_RETENTION_COUNT)) {
+		FS.unlinkSync(FILE.path);
 	}
 }
 
@@ -425,38 +428,38 @@ function purgeOldBackups(backupDir: string): void {
  * @param {string} dataDir データディレクトリ
  * @returns {LauncherData | null} 復旧データ
  */
-function recoverFromBackup(dataDir: string): LauncherData | null {
+function RecoverFromBackup(dataDir: string): LauncherData | null {
 	// バックアップディレクトリ。無ければ復旧しない
-	const backupDir = getBackupDir(dataDir);
+	const BACKUP_DIR = GetBackupDir(dataDir);
 
 	// バックアップが一度も無い
-	if (!fs.existsSync(backupDir)) {
+	if (!FS.existsSync(BACKUP_DIR)) {
 		return null;
 	}
 
 	// 新しい順に並べたバックアップファイル
-	const files = fs
-		.readdirSync(backupDir)
+	const FILES = FS
+		.readdirSync(BACKUP_DIR)
 		.filter((f) => f.startsWith('launcher-data.') && f.endsWith('.json'))
 		.map((f) => ({
 			// バックアップの絶対パス
-			path: path.join(backupDir, f),
+			path: PATH.join(BACKUP_DIR, f),
 			// 更新時刻。単位はミリ秒。新しい順の並べ替えに使う
-			mtime: fs.statSync(path.join(backupDir, f)).mtimeMs
+			mtime: FS.statSync(PATH.join(BACKUP_DIR, f)).mtimeMs
 		}))
 		.sort((a, b) => b.mtime - a.mtime);
 
-	for (const file of files) {
+	for (const FILE of FILES) {
 		try {
 			// ファイルの生テキスト
-			const raw  = fs.readFileSync(file.path, 'utf8');
+			const RAW  = FS.readFileSync(FILE.path, 'utf8');
 			// 解析したランチャーデータ。必須項目が欠けることがある
-			const data = JSON.parse(raw) as LauncherData;
+			const DATA = JSON.parse(RAW) as LauncherData;
 
 			// スキーマ、設定、グループ、アプリが揃っている
-			if (data.schemaVersion && data.settings && Array.isArray(data.groups) && Array.isArray(data.apps)) {
-				logger.warn('Recovered launcher-data from backup', { backup: file.path });
-				return data;
+			if (DATA.schemaVersion && DATA.settings && Array.isArray(DATA.groups) && Array.isArray(DATA.apps)) {
+				LOGGER.Warn('Recovered launcher-data from backup', { backup: FILE.path });
+				return DATA;
 			}
 		} catch {
 			// 次のバックアップを試行
@@ -475,78 +478,78 @@ let cachedDataDir: string | null    = null;
  * launcher-data.json を読み込む
  * @returns {LoadDataResult} 読込結果
  */
-export function loadLauncherData(): LoadDataResult {
+export function LoadLauncherData(): LoadDataResult {
 	try {
 		// ----------------------------------------------
 		// 保存先が無ければ初期データを作る
 		// ----------------------------------------------
 		// 保存先を含む app-config
-		const appConfig = loadAppConfig();
+		const APP_CONFIG = LoadAppConfig();
 		// launcher-data.json を置くディレクトリ
-		const dataDir   = appConfig.dataDir;
+		const DATA_DIR   = APP_CONFIG.dataDir;
 		// launcher-data.json の絶対パス
-		const dataPath  = getLauncherDataPath(dataDir);
+		const DATA_PATH  = GetLauncherDataPath(DATA_DIR);
 
 		// データディレクトリがまだ無い
-		if (!fs.existsSync(dataDir)) {
-			fs.mkdirSync(dataDir, { recursive: true });
+		if (!FS.existsSync(DATA_DIR)) {
+			FS.mkdirSync(DATA_DIR, { recursive: true });
 		}
 
 		// データファイルがまだ無い
-		if (!fs.existsSync(dataPath)) {
+		if (!FS.existsSync(DATA_PATH)) {
 			// 空のランチャーデータ
-			const defaultData = createDefaultLauncherData();
-			saveLauncherData(defaultData);
-			cachedData    = defaultData;
-			cachedDataDir = dataDir;
-			return { success: true, data: defaultData };
+			const DEFAULT_DATA = CreateDefaultLauncherData();
+			SaveLauncherData(DEFAULT_DATA);
+			cachedData    = DEFAULT_DATA;
+			cachedDataDir = DATA_DIR;
+			return { success: true, data: DEFAULT_DATA };
 		}
 
 		try {
 			// ファイルの生テキスト
-			const raw  = fs.readFileSync(dataPath, 'utf8');
+			const RAW  = FS.readFileSync(DATA_PATH, 'utf8');
 			// 解析したランチャーデータ。壊れていれば catch へ落ちる
-			const data = JSON.parse(raw) as LauncherData;
+			const DATA = JSON.parse(RAW) as LauncherData;
 
-			normalizeLauncherData(data);
+			NormalizeLauncherData(DATA);
 
-			cachedData    = data;
-			cachedDataDir = dataDir;
-			return { success: true, data };
+			cachedData    = DATA;
+			cachedDataDir = DATA_DIR;
+			return { success: true, data: DATA };
 		} catch (parseError) {
-			logger.error('Failed to parse launcher-data.json', {
+			LOGGER.Error('Failed to parse launcher-data.json', {
 				// 解析失敗の理由。Error 以外は文字列化する
 				error: parseError instanceof Error ? parseError.message : String(parseError)
 			});
 
 			// 新しいバックアップから復旧したデータ。無ければ null
-			const recovered = recoverFromBackup(dataDir);
+			const RECOVERED = RecoverFromBackup(DATA_DIR);
 
 			// 読めるバックアップがあった
-			if (recovered) {
-				normalizeLauncherData(recovered);
-				saveLauncherData(recovered);
-				cachedData    = recovered;
-				cachedDataDir = dataDir;
-				return { success: true, data: recovered, recoveredFromBackup: true };
+			if (RECOVERED) {
+				NormalizeLauncherData(RECOVERED);
+				SaveLauncherData(RECOVERED);
+				cachedData    = RECOVERED;
+				cachedDataDir = DATA_DIR;
+				return { success: true, data: RECOVERED, recoveredFromBackup: true };
 			}
 
 			// バックアップも無いときの初期データ
-			const defaultData = createDefaultLauncherData();
-			saveLauncherData(defaultData);
-			cachedData    = defaultData;
-			cachedDataDir = dataDir;
+			const DEFAULT_DATA = CreateDefaultLauncherData();
+			SaveLauncherData(DEFAULT_DATA);
+			cachedData    = DEFAULT_DATA;
+			cachedDataDir = DATA_DIR;
 			return {
 				// 初期データで読み込み自体は成功
 				success: true,
 				// 作り直した初期データ
-				data: defaultData,
+				data: DEFAULT_DATA,
 				// 壊れていたため初期化した説明
 				error: 'Data file was corrupted. Reset to default.'
 			};
 		}
 	} catch (error) {
-		logger.error('Failed to load launcher data', {
+		LOGGER.Error('Failed to load launcher data', {
 			// 読込失敗の理由。Error 以外は文字列化する
 			error: error instanceof Error ? error.message : String(error)
 		});
@@ -565,29 +568,29 @@ export function loadLauncherData(): LoadDataResult {
  * @param {LauncherData} data 保存データ
  * @returns {SaveResult} 保存結果
  */
-export function saveLauncherData(data: LauncherData): SaveResult {
+export function SaveLauncherData(data: LauncherData): SaveResult {
 	try {
 		// 保存先を含む app-config
-		const appConfig = loadAppConfig();
+		const APP_CONFIG = LoadAppConfig();
 		// launcher-data.json を置くディレクトリ
-		const dataDir   = appConfig.dataDir;
+		const DATA_DIR   = APP_CONFIG.dataDir;
 		// launcher-data.json の絶対パス
-		const dataPath  = getLauncherDataPath(dataDir);
+		const DATA_PATH  = GetLauncherDataPath(DATA_DIR);
 
 		// データディレクトリがまだ無い
-		if (!fs.existsSync(dataDir)) {
-			fs.mkdirSync(dataDir, { recursive: true });
+		if (!FS.existsSync(DATA_DIR)) {
+			FS.mkdirSync(DATA_DIR, { recursive: true });
 		}
 
-		createBackup(dataPath);
-		writeJsonAtomic(dataPath, data);
+		CreateBackup(DATA_PATH);
+		WriteJsonAtomic(DATA_PATH, data);
 
 		cachedData    = data;
-		cachedDataDir = dataDir;
+		cachedDataDir = DATA_DIR;
 
 		return { success: true };
 	} catch (error) {
-		logger.error('Failed to save launcher data', {
+		LOGGER.Error('Failed to save launcher data', {
 			// 保存失敗の理由。Error 以外は文字列化する
 			error: error instanceof Error ? error.message : String(error)
 		});
@@ -605,7 +608,7 @@ export function saveLauncherData(data: LauncherData): SaveResult {
  * キャッシュ済みデータを取得する
  * @returns {LauncherData | null} データ
  */
-export function getCachedData(): LauncherData | null {
+export function GetCachedData(): LauncherData | null {
 	return cachedData;
 }
 
@@ -613,25 +616,25 @@ export function getCachedData(): LauncherData | null {
  * 既定 settings を取得する
  * @returns {LauncherSettings} 既定 settings
  */
-export function getDefaultSettings(): LauncherSettings {
-	return createDefaultLauncherData().settings;
+export function GetDefaultSettings(): LauncherSettings {
+	return CreateDefaultLauncherData().settings;
 }
 
 /**
  * app-config 参照情報を取得する
  * @returns {{ dataDir: string; defaultDataDir: string }} 設定情報
  */
-export function getConfigInfo(): ConfigInfo {
+export function GetConfigInfo(): ConfigInfo {
 	// 現在の app-config
-	const config = loadAppConfig();
+	const CONFIG = LoadAppConfig();
 
 	return {
 		// 今参照している dataDir
-		dataDir: config.dataDir,
+		dataDir: CONFIG.dataDir,
 		// インストール形態ごとの既定 dataDir
-		defaultDataDir: getDefaultDataDir(),
+		defaultDataDir: GetDefaultDataDir(),
 		// ポータブル実行なら true
-		isPortable: isPortableRuntime()
+		isPortable: IsPortableRuntime()
 	};
 }
 
@@ -640,12 +643,12 @@ export function getConfigInfo(): ConfigInfo {
  * @param {string} newDir 新しい dataDir
  * @returns {MigrateDataDirResult} 移行結果
  */
-export function migrateDataDir(newDir: string): MigrateDataDirResult {
+export function MigrateDataDir(newDir: string): MigrateDataDirResult {
 	// ----------------------------------------------
 	// 移行できる保存先か確かめる
 	// ----------------------------------------------
 	// ポータブル実行では保存先を固定している
-	if (isPortableRuntime()) {
+	if (IsPortableRuntime()) {
 		return {
 			// 移行しない
 			success: false,
@@ -655,10 +658,10 @@ export function migrateDataDir(newDir: string): MigrateDataDirResult {
 	}
 
 	// 絶対パスへ正規化した移行先。空白だけなら空になり得る
-	const normalized = path.resolve(newDir.trim());
+	const NORMALIZED = PATH.resolve(newDir.trim());
 
 	// 移行先が空である
-	if (!normalized) {
+	if (!NORMALIZED) {
 		return {
 			// 移行しない
 			success: false,
@@ -668,114 +671,114 @@ export function migrateDataDir(newDir: string): MigrateDataDirResult {
 	}
 
 	// 現在の app-config
-	const currentConfig = loadAppConfig();
+	const CURRENT_CONFIG = LoadAppConfig();
 	// 絶対パスへ正規化した現在の dataDir
-	const oldDir        = path.resolve(currentConfig.dataDir);
+	const OLD_DIR        = PATH.resolve(CURRENT_CONFIG.dataDir);
 
 	// 移行先が現在と同じである
-	if (normalized === oldDir) {
+	if (NORMALIZED === OLD_DIR) {
 		return {
 			// コピーは不要で成功
 			success: true,
 			// そのまま使う dataDir
-			dataDir: normalized
+			dataDir: NORMALIZED
 		};
 	}
 
 	// app-config を新しい dataDir へ書き終えたか。失敗時の戻しに使う。未書き込みは false
-	let configUpdated     = false;
+	let configUpdated       = false;
 	// 戻し用の元 dataDir。正規化前の保存値
-	const previousDataDir = currentConfig.dataDir;
+	const PREVIOUS_DATA_DIR = CURRENT_CONFIG.dataDir;
 
 	try {
 		// 移行先ディレクトリがまだ無い
-		if (!fs.existsSync(normalized)) {
-			fs.mkdirSync(normalized, { recursive: true });
+		if (!FS.existsSync(NORMALIZED)) {
+			FS.mkdirSync(NORMALIZED, { recursive: true });
 		}
 
 		// 書き込み可否を確かめる一時ファイル。確認後に消す
-		const testFile = path.join(normalized, `.write-test-${process.pid}`);
+		const TEST_FILE = PATH.join(NORMALIZED, `.write-test-${process.pid}`);
 
-		fs.writeFileSync(testFile, 'ok', 'utf8');
-		fs.unlinkSync(testFile);
+		FS.writeFileSync(TEST_FILE, 'ok', 'utf8');
+		FS.unlinkSync(TEST_FILE);
 
 		// ----------------------------------------------
 		// データとバックアップをコピーする
 		// ----------------------------------------------
 		// 移行元の launcher-data.json
-		const oldDataPath  = getLauncherDataPath(oldDir);
+		const OLD_DATA_PATH  = GetLauncherDataPath(OLD_DIR);
 		// 移行先の launcher-data.json
-		const newDataPath  = getLauncherDataPath(normalized);
+		const NEW_DATA_PATH  = GetLauncherDataPath(NORMALIZED);
 		// 移行元のバックアップディレクトリ
-		const oldBackupDir = getBackupDir(oldDir);
+		const OLD_BACKUP_DIR = GetBackupDir(OLD_DIR);
 		// 移行先のバックアップディレクトリ
-		const newBackupDir = getBackupDir(normalized);
+		const NEW_BACKUP_DIR = GetBackupDir(NORMALIZED);
 
 		// 移行先に launcher-data.json が既にある
-		if (fs.existsSync(newDataPath)) {
+		if (FS.existsSync(NEW_DATA_PATH)) {
 			// 既存データがある場合は上書きせず、参照先の切り替えのみ行う
 			// 移行先に無く、移行元にはある
-		} else if (fs.existsSync(oldDataPath)) {
-			fs.copyFileSync(oldDataPath, newDataPath);
+		} else if (FS.existsSync(OLD_DATA_PATH)) {
+			FS.copyFileSync(OLD_DATA_PATH, NEW_DATA_PATH);
 			// ファイルが無く、メモリ上のキャッシュがある
 		} else if (cachedData) {
-			writeJsonAtomic(newDataPath, cachedData);
+			WriteJsonAtomic(NEW_DATA_PATH, cachedData);
 		} else {
-			writeJsonAtomic(newDataPath, createDefaultLauncherData());
+			WriteJsonAtomic(NEW_DATA_PATH, CreateDefaultLauncherData());
 		}
 
 		// 移行先にバックアップディレクトリが既にある
-		if (fs.existsSync(newBackupDir)) {
+		if (FS.existsSync(NEW_BACKUP_DIR)) {
 			// 既存バックアップがある場合は上書きしない
 			// 移行先に無く、移行元にはある
-		} else if (fs.existsSync(oldBackupDir)) {
+		} else if (FS.existsSync(OLD_BACKUP_DIR)) {
 			// コピー先ディレクトリがまだ無い
-			if (!fs.existsSync(newBackupDir)) {
-				fs.mkdirSync(newBackupDir, { recursive: true });
+			if (!FS.existsSync(NEW_BACKUP_DIR)) {
+				FS.mkdirSync(NEW_BACKUP_DIR, { recursive: true });
 			}
 
-			for (const file of fs.readdirSync(oldBackupDir)) {
+			for (const FILE of FS.readdirSync(OLD_BACKUP_DIR)) {
 				// コピー元の絶対パス
-				const sourcePath = path.join(oldBackupDir, file);
+				const SOURCE_PATH = PATH.join(OLD_BACKUP_DIR, FILE);
 
 				// ディレクトリではなくファイルである
-				if (fs.statSync(sourcePath).isFile()) {
-					fs.copyFileSync(sourcePath, path.join(newBackupDir, file));
+				if (FS.statSync(SOURCE_PATH).isFile()) {
+					FS.copyFileSync(SOURCE_PATH, PATH.join(NEW_BACKUP_DIR, FILE));
 				}
 			}
 		}
 
-		currentConfig.dataDir = normalized;
-		saveAppConfig(currentConfig);
+		CURRENT_CONFIG.dataDir = NORMALIZED;
+		SaveAppConfig(CURRENT_CONFIG);
 		configUpdated = true;
 
-		cachedDataDir = normalized;
+		cachedDataDir = NORMALIZED;
 
 		// 移行後に読み直したデータ。失敗時は data が無い
-		const loadResult = loadLauncherData();
+		const LOAD_RESULT = LoadLauncherData();
 
 		// 読み直したデータがある
-		if (loadResult.data) {
-			cachedData = loadResult.data;
+		if (LOAD_RESULT.data) {
+			cachedData = LOAD_RESULT.data;
 		}
 
-		logger.info('Migrated dataDir', { from: oldDir, to: normalized });
+		LOGGER.Info('Migrated dataDir', { from: OLD_DIR, to: NORMALIZED });
 
 		return {
 			// 参照先の切り替えまで成功
 			success: true,
 			// 新しい dataDir
-			dataDir: normalized
+			dataDir: NORMALIZED
 		};
 	} catch (error) {
 		// app-config を書き換えたあとで失敗した
 		if (configUpdated) {
 			try {
-				currentConfig.dataDir = previousDataDir;
-				saveAppConfig(currentConfig);
-				cachedDataDir = previousDataDir;
+				CURRENT_CONFIG.dataDir = PREVIOUS_DATA_DIR;
+				SaveAppConfig(CURRENT_CONFIG);
+				cachedDataDir = PREVIOUS_DATA_DIR;
 			} catch (rollbackError) {
-				logger.error('Failed to rollback dataDir config', {
+				LOGGER.Error('Failed to rollback dataDir config', {
 					// 設定を戻せなかった理由。Error 以外は文字列化する
 					error: rollbackError instanceof Error ? rollbackError.message : String(rollbackError)
 				});
@@ -783,20 +786,20 @@ export function migrateDataDir(newDir: string): MigrateDataDirResult {
 		}
 
 		// ログと戻り値に載せる失敗理由。Error 以外は文字列化する
-		const message = error instanceof Error ? error.message : String(error);
+		const MESSAGE = error instanceof Error ? error.message : String(error);
 
-		logger.error('Failed to migrate dataDir', {
+		LOGGER.Error('Failed to migrate dataDir', {
 			// 移行失敗の理由
-			error: message,
+			error: MESSAGE,
 			// 指定された移行先
-			newDir: normalized
+			newDir: NORMALIZED
 		});
 
 		return {
 			// 呼び出し側は失敗として扱う
 			success: false,
 			// 移行失敗の理由
-			error: message
+			error: MESSAGE
 		};
 	}
 }
@@ -805,7 +808,7 @@ export function migrateDataDir(newDir: string): MigrateDataDirResult {
  * キャッシュ済み dataDir を取得する
  * @returns {string | null} dataDir
  */
-export function getCachedDataDir(): string | null {
+export function GetCachedDataDir(): string | null {
 	return cachedDataDir;
 }
 
@@ -813,30 +816,30 @@ export function getCachedDataDir(): string | null {
  * 終了時に現在のウィンドウサイズを保存する
  * @param {BrowserWindow} win ウィンドウ
  */
-export function persistCurrentWindowSize(win: BrowserWindow): void {
+export function PersistCurrentWindowSize(win: BrowserWindow): void {
 	// キャッシュ済みデータ。未読込、またはサイズ記憶がオフなら保存しない
-	const data = getCachedData();
+	const DATA = GetCachedData();
 
 	// サイズを覚えない設定である
-	if (!data?.settings.rememberWindowSizeOnLaunch) {
+	if (!DATA?.settings.rememberWindowSizeOnLaunch) {
 		return;
 	}
 
 	// 保存済みペイン数。未設定は 1
-	const paneCount             = data?.settings.paneCount ?? 1;
+	const PANE_COUNT              = DATA?.settings.paneCount ?? 1;
 	// 作業領域に収まる幅と高さの範囲。単位は px
-	const limits                = getWindowSizeLimits(win, paneCount);
+	const LIMITS                  = GetWindowSizeLimits(win, PANE_COUNT);
 	// 終了時点の幅と高さ。単位は px
-	const [rawWidth, rawHeight] = win.getSize();
+	const [RAW_WIDTH, RAW_HEIGHT] = win.getSize();
 	// 下限と上限へ丸めたサイズ。単位は px
-	const size                  = clampWindowSize(rawWidth, rawHeight, limits);
+	const SIZE                    = ClampWindowSize(RAW_WIDTH, RAW_HEIGHT, LIMITS);
 
 	// 幅も高さも保存済みと同じである
-	if (data.settings.window.width === size.width && data.settings.window.height === size.height) {
+	if (DATA.settings.window.width === SIZE.width && DATA.settings.window.height === SIZE.height) {
 		return;
 	}
 
-	data.settings.window.width  = size.width;
-	data.settings.window.height = size.height;
-	saveLauncherData(data);
+	DATA.settings.window.width  = SIZE.width;
+	DATA.settings.window.height = SIZE.height;
+	SaveLauncherData(DATA);
 }

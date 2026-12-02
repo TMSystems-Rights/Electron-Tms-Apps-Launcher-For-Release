@@ -1,9 +1,9 @@
-/** 公式ポータルの実行環境 */
 /**
  * 公式ポータル URL を環境から決め、外部ブラウザで開いてよいかを判定する
  * 任意の URL は受け取らず、許可した公式ページ以外は拒否する
  * @file
  */
+/** 公式ポータルの実行環境 */
 export type PortalEnvironment = 'development' | 'production';
 
 /** パッケージ版で開発ポータルへ誘導する環境変数名 */
@@ -24,17 +24,17 @@ const ALLOWED_HASH = '#apps';
  * @param {{ isPackaged: boolean; envValue?: string }} options 判定材料
  * @returns {PortalEnvironment} 環境
  */
-export function resolvePortalEnvironment(options: { isPackaged: boolean; envValue?: string }): PortalEnvironment {
-	// ----------------------------------------------
+export function ResolvePortalEnvironment(options: { isPackaged: boolean; envValue?: string }): PortalEnvironment {
+	// -----------------------------------------------------------------
 	// 未パッケージは常に開発。環境変数は見ない
-	// ----------------------------------------------
+	// -----------------------------------------------------------------
 	if (!options.isPackaged) {
 		return 'development';
 	}
 
-	// ----------------------------------------------
+	// -----------------------------------------------------------------
 	// パッケージ版でも env が development のときだけ開発ポータル。未設定や別の値は本番
-	// ----------------------------------------------
+	// -----------------------------------------------------------------
 	if (options.envValue === 'development') {
 		return 'development';
 	}
@@ -49,20 +49,20 @@ export function resolvePortalEnvironment(options: { isPackaged: boolean; envValu
  * @param {string} [developmentUrl] 開発 URL。省略時は環境変数を読む
  * @returns {string} 公式ページ URL
  */
-export function getOfficialPortalUrl(environment: PortalEnvironment, developmentUrl?: string): string {
-	// ----------------------------------------------
+export function GetOfficialPortalUrl(environment: PortalEnvironment, developmentUrl?: string): string {
+	// ------------------------------------------------------------------
 	// 開発以外は本番 URL 固定。developmentUrl は見ない
-	// ----------------------------------------------
+	// ------------------------------------------------------------------
 	if (environment !== 'development') {
 		return PRODUCTION_PORTAL_URL;
 	}
 
-	// ----------------------------------------------
+	// ------------------------------------------------------------------
 	// 正規化できた開発 URL。引数省略時は環境変数。未設定・不正は undefined で本番へ落ちる
-	// ----------------------------------------------
-	const configured = normalizeDevelopmentPortalUrl(developmentUrl === undefined ? process.env[DEVELOPMENT_PORTAL_URL_VARIABLE_NAME] : developmentUrl);
+	// ------------------------------------------------------------------
+	const CONFIGURED = NormalizeDevelopmentPortalUrl(developmentUrl === undefined ? process.env[DEVELOPMENT_PORTAL_URL_VARIABLE_NAME] : developmentUrl);
 
-	return configured ?? PRODUCTION_PORTAL_URL;
+	return CONFIGURED ?? PRODUCTION_PORTAL_URL;
 }
 
 /**
@@ -71,39 +71,39 @@ export function getOfficialPortalUrl(environment: PortalEnvironment, development
  * @param {string} [developmentUrl] 開発 URL。省略時は環境変数を読む
  * @returns {boolean} 許可するなら true
  */
-export function isAllowedOfficialPortalUrl(urlString: string, developmentUrl?: string): boolean {
-	// ----------------------------------------------
+export function IsAllowedOfficialPortalUrl(urlString: string, developmentUrl?: string): boolean {
+	// ----------------------------------------------------
 	// 構造が妥当な URL。解釈できないときは undefined で拒否
-	// ----------------------------------------------
-	const url = parseOfficialPortalUrl(urlString);
+	// ----------------------------------------------------
+	const PARSED_URL = ParseOfficialPortalUrl(urlString);
 
-	// ----------------------------------------------
+	// ----------------------------------------------------
 	// URL として読めない。ホスト比較へ進まない
-	// ----------------------------------------------
-	if (!url) {
+	// ----------------------------------------------------
+	if (!PARSED_URL) {
 		return false;
 	}
 
-	// ----------------------------------------------
+	// ----------------------------------------------------
 	// 本番ホストとパス。開発 URL が無くても許可する
-	// ----------------------------------------------
-	if (isProductionPortalUrl(url)) {
+	// ----------------------------------------------------
+	if (IsProductionPortalUrl(PARSED_URL)) {
 		return true;
 	}
 
-	// ----------------------------------------------
+	// ----------------------------------------------------
 	// 許可する開発 URL。引数省略時は環境変数。未設定・不正は undefined
-	// ----------------------------------------------
-	const allowedDevelopment = parseOfficialPortalUrl(developmentUrl === undefined ? process.env[DEVELOPMENT_PORTAL_URL_VARIABLE_NAME] : developmentUrl);
+	// ----------------------------------------------------
+	const ALLOWED_DEVELOPMENT = ParseOfficialPortalUrl(developmentUrl === undefined ? process.env[DEVELOPMENT_PORTAL_URL_VARIABLE_NAME] : developmentUrl);
 
-	// ----------------------------------------------
+	// ----------------------------------------------------
 	// 開発 URL が無い、または不正。本番以外は拒否する
-	// ----------------------------------------------
-	if (!allowedDevelopment) {
+	// ----------------------------------------------------
+	if (!ALLOWED_DEVELOPMENT) {
 		return false;
 	}
 
-	return officialPortalUrlsMatch(url, allowedDevelopment);
+	return OfficialPortalUrlsMatch(PARSED_URL, ALLOWED_DEVELOPMENT);
 }
 
 /**
@@ -111,7 +111,7 @@ export function isAllowedOfficialPortalUrl(urlString: string, developmentUrl?: s
  * @param {string | undefined} urlString 候補
  * @returns {string | undefined} 使ってよい URL
  */
-export function normalizeDevelopmentPortalUrl(urlString: string | undefined): string | undefined {
+export function NormalizeDevelopmentPortalUrl(urlString: string | undefined): string | undefined {
 	// ----------------------------------------------
 	// 文字列でない。空白除去もできないので未設定
 	// ----------------------------------------------
@@ -122,16 +122,16 @@ export function normalizeDevelopmentPortalUrl(urlString: string | undefined): st
 	// ----------------------------------------------
 	// 前後空白を除いた候補。空なら次の検査で使わない
 	// ----------------------------------------------
-	const trimmed = urlString.trim();
+	const TRIMMED = urlString.trim();
 
 	// ----------------------------------------------
 	// HTTPS の公式ページとして解釈できない。空文字もここ
 	// ----------------------------------------------
-	if (!parseOfficialPortalUrl(trimmed)) {
+	if (!ParseOfficialPortalUrl(TRIMMED)) {
 		return undefined;
 	}
 
-	return trimmed;
+	return TRIMMED;
 }
 
 /**
@@ -139,17 +139,17 @@ export function normalizeDevelopmentPortalUrl(urlString: string | undefined): st
  * @param {string | undefined} urlString 候補
  * @returns {URL | undefined} 妥当なら URL
  */
-function parseOfficialPortalUrl(urlString: string | undefined): URL | undefined {
-	// ----------------------------------------------
+function ParseOfficialPortalUrl(urlString: string | undefined): URL | undefined {
+	// -----------------------------------------------------------------------
 	// 文字列でないか、空白だけか。どちらかで URL にしない
-	// ----------------------------------------------
+	// -----------------------------------------------------------------------
 	if (typeof urlString !== 'string' || urlString.trim().length === 0) {
 		return undefined;
 	}
 
-	// ----------------------------------------------
+	// -----------------------------------------------------------------------
 	// 解析結果。コンストラクタが失敗したときは未代入のまま undefined を返す
-	// ----------------------------------------------
+	// -----------------------------------------------------------------------
 	let url: URL;
 
 	try {
@@ -158,30 +158,30 @@ function parseOfficialPortalUrl(urlString: string | undefined): URL | undefined 
 		return undefined;
 	}
 
-	// ----------------------------------------------
+	// -----------------------------------------------------------------------
 	// HTTPS でない。http や file は拒否
-	// ----------------------------------------------
+	// -----------------------------------------------------------------------
 	if (url.protocol !== 'https:') {
 		return undefined;
 	}
 
-	// ----------------------------------------------
+	// -----------------------------------------------------------------------
 	// ユーザー名かパスワードのどちらかが入っていると拒否する。両方空のときだけ次へ進む
-	// ----------------------------------------------
+	// -----------------------------------------------------------------------
 	if (url.username !== '' || url.password !== '') {
 		return undefined;
 	}
 
-	// ----------------------------------------------
+	// -----------------------------------------------------------------------
 	// クエリがある。公式ページはクエリを持たない
-	// ----------------------------------------------
+	// -----------------------------------------------------------------------
 	if (url.search !== '') {
 		return undefined;
 	}
 
-	// ----------------------------------------------
+	// -----------------------------------------------------------------------
 	// ハッシュがあり、かつ #apps でない。両方が揃ったときだけ拒否する。空ハッシュと #apps は通過
-	// ----------------------------------------------
+	// -----------------------------------------------------------------------
 	if (url.hash !== '' && url.hash !== ALLOWED_HASH) {
 		return undefined;
 	}
@@ -194,7 +194,7 @@ function parseOfficialPortalUrl(urlString: string | undefined): URL | undefined 
  * @param {URL} url URL
  * @returns {boolean} 本番なら true
  */
-function isProductionPortalUrl(url: URL): boolean {
+function IsProductionPortalUrl(url: URL): boolean {
 	return url.hostname === 'tm-systems.jp' && (url.pathname === '/' || url.pathname === '');
 }
 
@@ -204,8 +204,8 @@ function isProductionPortalUrl(url: URL): boolean {
  * @param {URL} right 右
  * @returns {boolean} 同じなら true
  */
-function officialPortalUrlsMatch(left: URL, right: URL): boolean {
-	return left.hostname === right.hostname && normalizePath(left.pathname) === normalizePath(right.pathname);
+function OfficialPortalUrlsMatch(left: URL, right: URL): boolean {
+	return left.hostname === right.hostname && NormalizePath(left.pathname) === NormalizePath(right.pathname);
 }
 
 /**
@@ -213,9 +213,9 @@ function officialPortalUrlsMatch(left: URL, right: URL): boolean {
  * @param {string} pathname パス
  * @returns {string} 正規化パス
  */
-function normalizePath(pathname: string): string {
+function NormalizePath(pathname: string): string {
 	// 末尾スラッシュを除いたパス。全部スラッシュなら空文字になり、戻り値は /
-	const trimmed = pathname.replace(/\/+$/u, '');
+	const TRIMMED = pathname.replace(/\/+$/u, '');
 
-	return trimmed.length === 0 ? '/' : trimmed;
+	return TRIMMED.length === 0 ? '/' : TRIMMED;
 }

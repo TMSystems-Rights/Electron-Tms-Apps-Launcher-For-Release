@@ -3,23 +3,23 @@
  * アイコンのディスク保存は icon-cache に渡し、このファイルは抽出結果を返す
  * @file
  */
-import fs from 'node:fs';
-import path from 'node:path';
+import FS from 'node:fs';
+import PATH from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { app, nativeImage, shell } from 'electron';
-import { buildResolvedIconCacheKey, readIconFromDiskCache, writeIconToDiskCache } from './icon-cache';
-import { logger } from './logger';
+import { BuildResolvedIconCacheKey, ReadIconFromDiskCache, WriteIconToDiskCache } from './icon-cache';
+import { LOGGER } from './logger';
 import type { ProductInfo } from './types';
 
 /** execFile を Promise 化した実行関数 */
-const execFileAsync = promisify(execFile);
+const EXEC_FILE_ASYNC = promisify(execFile);
 
 /** ショートカット読込失敗ログの出力モード */
 type ShortcutReadFailureLogMode = 'always' | 'once' | 'silent';
 
 /** ショートカット読込失敗を一度だけ出すためのキー集合 */
-const loggedShortcutReadFailures = new Set<string>();
+const LOGGED_SHORTCUT_READ_FAILURES = new Set<string>();
 
 /** PowerShell テキスト出力の UTF-8 前置宣言 */
 const POWERSHELL_UTF8_PREFIX = ['[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)', '$OutputEncoding = [System.Text.UTF8Encoding]::new($false)'].join('; ');
@@ -30,11 +30,11 @@ const POWERSHELL_UTF8_PREFIX = ['[Console]::OutputEncoding = [System.Text.UTF8En
  * @param {number} [timeout=10000] タイムアウト（ms）
  * @returns {Promise<string>} 標準出力
  */
-async function runPowerShellUtf8(command: string, timeout = 10000): Promise<string> {
+async function RunPowerShellUtf8(command: string, timeout = 10000): Promise<string> {
 	// UTF-8 宣言を先頭に付けたコマンド
-	const script     = `${POWERSHELL_UTF8_PREFIX}; ${command}`;
+	const SCRIPT             = `${POWERSHELL_UTF8_PREFIX}; ${command}`;
 	// powershell.exe の標準出力。失敗時は reject される
-	const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-Command', script], {
+	const { stdout: STDOUT } = await EXEC_FILE_ASYNC('powershell.exe', ['-NoProfile', '-Command', SCRIPT], {
 		// コンソールウィンドウを出さない
 		windowsHide: true,
 		// 待ち時間。単位はミリ秒
@@ -45,7 +45,7 @@ async function runPowerShellUtf8(command: string, timeout = 10000): Promise<stri
 		maxBuffer: 10 * 1024 * 1024
 	});
 
-	return stdout.trim();
+	return STDOUT.trim();
 }
 
 /**
@@ -53,7 +53,7 @@ async function runPowerShellUtf8(command: string, timeout = 10000): Promise<stri
  * @param {string} value 文字列
  * @returns {boolean} 利用可能なら true
  */
-function isReadableProductText(value: string): boolean {
+function IsReadableProductText(value: string): boolean {
 	// 空、または空白だけである
 	if (!value || !value.trim()) {
 		return false;
@@ -75,19 +75,19 @@ const IMAGE_ICON_EXTENSIONS = new Set(['.ico', '.png', '.webp', '.jpg', '.jpeg']
  * @param {string} filePath ファイルパス
  * @returns {boolean} 画像ファイルなら true
  */
-function isImageIconFile(filePath: string): boolean {
-	return IMAGE_ICON_EXTENSIONS.has(path.extname(filePath).toLowerCase());
+function IsImageIconFile(filePath: string): boolean {
+	return IMAGE_ICON_EXTENSIONS.has(PATH.extname(filePath).toLowerCase());
 }
 
 /** アイコンキャッシュ（path + mtime をキー） */
-const iconCache = new Map<string, string>();
+const ICON_CACHE = new Map<string, string>();
 
 /**
  * 実行パスを正規化する（trim・両端クォート除去・環境変数展開）
  * @param {string} filePath 入力パス
  * @returns {string} 正規化後パス
  */
-export function normalizeExecutablePath(filePath: string): string {
+export function NormalizeExecutablePath(filePath: string): string {
 	// 入力が空、または文字列でない
 	if (!filePath || typeof filePath !== 'string') {
 		return '';
@@ -116,9 +116,9 @@ export function normalizeExecutablePath(filePath: string): string {
  * @param {string} filePath ファイルパス
  * @returns {number} mtime（ミリ秒）
  */
-function getFileMtime(filePath: string): number {
+function GetFileMtime(filePath: string): number {
 	try {
-		return fs.statSync(filePath).mtimeMs;
+		return FS.statSync(filePath).mtimeMs;
 	} catch {
 		return 0;
 	}
@@ -129,12 +129,12 @@ function getFileMtime(filePath: string): number {
  * @param {string} filePath 正規化済みパス
  * @returns {boolean} 存在すれば true
  */
-function rawPathExists(filePath: string): boolean {
+function RawPathExists(filePath: string): boolean {
 	try {
 		// Windows の App Execution Alias（Microsoft Store アプリの実行エイリアス）は
 		// stat が EACCES になり、fs.existsSync() では存在していても false になる
 		// F_OK のアクセス確認なら、通常ファイルと実行エイリアスの両方を判定できる
-		fs.accessSync(filePath, fs.constants.F_OK);
+		FS.accessSync(filePath, FS.constants.F_OK);
 		return true;
 	} catch {
 		return false;
@@ -158,61 +158,61 @@ interface IconRequest {
  * @param {string} normalized 正規化済みパス
  * @returns {IconRequest[]} リクエスト一覧（優先順）
  */
-function buildIconRequests(normalized: string): IconRequest[] {
+function BuildIconRequests(normalized: string): IconRequest[] {
 	// ----------------------------------------------
 	// ショートカットはリンク先とアイコン指定を優先する
 	// ----------------------------------------------
 	// 優先順に積む抽出候補。該当が無ければ空
-	const requests: IconRequest[] = [];
+	const REQUESTS: IconRequest[] = [];
 	// 対象の拡張子。小文字
-	const ext                     = path.extname(normalized).toLowerCase();
+	const EXT                     = PATH.extname(normalized).toLowerCase();
 
 	// ショートカットである
-	if (ext === '.lnk') {
+	if (EXT === '.lnk') {
 		// ショートカット側のアイコンを関連アイコンより先に使うか。未採用は false
 		let preferShortcutAssociated = false;
 
 		try {
 			// ショートカットの中身。読めなければ catch へ落ちる
-			const link      = shell.readShortcutLink(normalized);
+			const LINK       = shell.readShortcutLink(normalized);
 			// リンク先。未設定は空
-			const target    = normalizeExecutablePath(link.target ?? '');
+			const TARGET     = NormalizeExecutablePath(LINK.target ?? '');
 			// 比較用のリンク先。無いときは空
-			const targetKey = target ? path.win32.normalize(target).toLowerCase() : '';
+			const TARGET_KEY = TARGET ? PATH.win32.normalize(TARGET).toLowerCase() : '';
 
 			// リンク先と同じ既定アイコン。後回しにしないときは null
 			let deferredTargetIcon: IconRequest | null = null;
 
 			// 独自アイコンが指定されている
-			if (link.icon) {
+			if (LINK.icon) {
 				// アイコンファイルの正規化パス。空なら未指定
-				const iconPath = normalizeExecutablePath(link.icon);
+				const ICON_PATH = NormalizeExecutablePath(LINK.icon);
 
 				// アイコンパスがあり、かつディスク上に存在する
-				if (iconPath && rawPathExists(iconPath)) {
+				if (ICON_PATH && RawPathExists(ICON_PATH)) {
 					// 画像ファイルとして直接読める
-					if (isImageIconFile(iconPath)) {
-						requests.push({ path: iconPath, method: 'image' });
+					if (IsImageIconFile(ICON_PATH)) {
+						REQUESTS.push({ path: ICON_PATH, method: 'image' });
 						preferShortcutAssociated = true;
 					} else {
 						// リソース番号で取るアイコン。番号未指定は 0
-						const indexedRequest: IconRequest = {
+						const INDEXED_REQUEST: IconRequest = {
 							// アイコンを含むファイル
-							path: iconPath,
+							path: ICON_PATH,
 							// リソース内の番号。未指定は 0
-							iconIndex: link.iconIndex ?? 0,
+							iconIndex: LINK.iconIndex ?? 0,
 							// 番号指定の抽出
 							method: 'indexed'
 						};
 
 						// 比較用のアイコンパス。小文字
-						const iconKey = path.win32.normalize(iconPath).toLowerCase();
+						const ICON_KEY = PATH.win32.normalize(ICON_PATH).toLowerCase();
 
 						// リンク先があり、アイコンが同じファイルであり、かつ番号が 0 である
-						if (targetKey && iconKey === targetKey && (link.iconIndex ?? 0) === 0) {
-							deferredTargetIcon = indexedRequest;
+						if (TARGET_KEY && ICON_KEY === TARGET_KEY && (LINK.iconIndex ?? 0) === 0) {
+							deferredTargetIcon = INDEXED_REQUEST;
 						} else {
-							requests.push(indexedRequest);
+							REQUESTS.push(INDEXED_REQUEST);
 							preferShortcutAssociated = true;
 						}
 					}
@@ -221,19 +221,19 @@ function buildIconRequests(normalized: string): IconRequest[] {
 
 			// ショートカット自身の関連アイコンを先に使う
 			if (preferShortcutAssociated) {
-				requests.push({ path: normalized, method: 'associated' });
+				REQUESTS.push({ path: normalized, method: 'associated' });
 			}
 
 			// リンク先があり、かつディスク上に存在する
-			if (target && rawPathExists(target)) {
-				requests.push({ path: target, method: 'electron' });
+			if (TARGET && RawPathExists(TARGET)) {
+				REQUESTS.push({ path: TARGET, method: 'electron' });
 
 				// 後回しにしたリンク先アイコンがある
 				if (deferredTargetIcon) {
-					requests.push(deferredTargetIcon);
+					REQUESTS.push(deferredTargetIcon);
 				}
 
-				requests.push({ path: target, method: 'associated' });
+				REQUESTS.push({ path: TARGET, method: 'associated' });
 			}
 		} catch {
 			// ショートカット解決失敗時は .lnk 本体のみ試行
@@ -241,16 +241,16 @@ function buildIconRequests(normalized: string): IconRequest[] {
 
 		// ショートカット側のアイコンを優先していない
 		if (!preferShortcutAssociated) {
-			requests.push({ path: normalized, method: 'associated' });
+			REQUESTS.push({ path: normalized, method: 'associated' });
 		}
 
-		return requests;
+		return REQUESTS;
 	}
 
-	requests.push({ path: normalized, method: 'electron' });
-	requests.push({ path: normalized, method: 'associated' });
+	REQUESTS.push({ path: normalized, method: 'electron' });
+	REQUESTS.push({ path: normalized, method: 'associated' });
 
-	return requests;
+	return REQUESTS;
 }
 
 /**
@@ -258,18 +258,18 @@ function buildIconRequests(normalized: string): IconRequest[] {
  * @param {string} filePath ファイルパス
  * @returns {boolean} 有効なら true
  */
-export function isValidExecutablePath(filePath: string): boolean {
+export function IsValidExecutablePath(filePath: string): boolean {
 	// 正規化済みパス。空なら判定しない
-	const normalized = normalizeExecutablePath(filePath);
+	const NORMALIZED = NormalizeExecutablePath(filePath);
 
 	// パスが空である
-	if (!normalized) {
+	if (!NORMALIZED) {
 		return false;
 	}
 
 	// 拡張子。小文字
-	const ext = path.extname(normalized).toLowerCase();
-	return ext === '.exe' || ext === '.lnk';
+	const EXT = PATH.extname(NORMALIZED).toLowerCase();
+	return EXT === '.exe' || EXT === '.lnk';
 }
 
 /**
@@ -277,16 +277,16 @@ export function isValidExecutablePath(filePath: string): boolean {
  * @param {string} filePath ファイルパス
  * @returns {boolean} 存在すれば true
  */
-export function pathExists(filePath: string): boolean {
+export function PathExists(filePath: string): boolean {
 	// 正規化済みパス。空なら存在しないものとして扱う
-	const normalized = normalizeExecutablePath(filePath);
+	const NORMALIZED = NormalizeExecutablePath(filePath);
 
 	// パスが空である
-	if (!normalized) {
+	if (!NORMALIZED) {
 		return false;
 	}
 
-	return rawPathExists(normalized);
+	return RawPathExists(NORMALIZED);
 }
 
 /**
@@ -294,31 +294,31 @@ export function pathExists(filePath: string): boolean {
  * @param {string} filePath 画像パス
  * @returns {Promise<string | null>} Data URL
  */
-async function extractImageFileViaPowerShell(filePath: string): Promise<string | null> {
+async function ExtractImageFileViaPowerShell(filePath: string): Promise<string | null> {
 	// 画像ファイルがディスク上に無い
-	if (!rawPathExists(filePath)) {
+	if (!RawPathExists(filePath)) {
 		return null;
 	}
 
 	// PowerShell の単一引用符を重ねたパス
-	const escapedPath = filePath.replace(/'/g, "''");
+	const ESCAPED_PATH = filePath.replace(/'/g, "''");
 	// 拡張子。小文字。ico とそれ以外で読み方が違う
-	const ext         = path.extname(filePath).toLowerCase();
+	const EXT          = PATH.extname(filePath).toLowerCase();
 	// 書き出す一辺。単位は px
-	const outputSize  = 48;
+	const OUTPUT_SIZE  = 48;
 
 	// System.Drawing で Icon を作る行。拡張子で中身が変わる
 	let loadIcon: string;
 
 	// ICO である
-	if (ext === '.ico') {
-		loadIcon = `$icon = New-Object System.Drawing.Icon('${escapedPath}')`;
+	if (EXT === '.ico') {
+		loadIcon = `$icon = New-Object System.Drawing.Icon('${ESCAPED_PATH}')`;
 	} else {
-		loadIcon = `$img = [System.Drawing.Image]::FromFile('${escapedPath}'); $icon = [System.Drawing.Icon]::FromHandle(([System.Drawing.Bitmap]$img).GetHicon())`;
+		loadIcon = `$img = [System.Drawing.Image]::FromFile('${ESCAPED_PATH}'); $icon = [System.Drawing.Icon]::FromHandle(([System.Drawing.Bitmap]$img).GetHicon())`;
 	}
 
 	// PNG へ描画する PowerShell。ico とそれ以外で読み込み行が違う
-	const script = `
+	const SCRIPT = `
 # 失敗したら止める。警告で続行しない
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -326,7 +326,7 @@ ${loadIcon}
 # アイコンを読めなかった。PNG は作らず終了コード 2
 if ($null -eq $icon) { exit 2 }
 # 書き出す一辺。単位は px
-$size = ${outputSize}
+$size = ${OUTPUT_SIZE}
 # 透過 PNG の描画先
 $bmp = New-Object System.Drawing.Bitmap $size, $size
 # 描画コンテキスト。使い終わってもここでは破棄しない
@@ -345,16 +345,16 @@ $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
 
 	try {
 		// PowerShell が書いた Base64。失敗や空出力は null
-		const stdout = await runPowerShellUtf8(script, 15000);
+		const STDOUT = await RunPowerShellUtf8(SCRIPT, 15000);
 
 		// Base64 が空である
-		if (!stdout) {
+		if (!STDOUT) {
 			return null;
 		}
 
-		return `data:image/png;base64,${stdout}`;
+		return `data:image/png;base64,${STDOUT}`;
 	} catch (error) {
-		logger.warn('PowerShell image file load failed', {
+		LOGGER.Warn('PowerShell image file load failed', {
 			// 読めなかった画像
 			path: filePath,
 			// 失敗理由。Error 以外は文字列化する
@@ -369,38 +369,38 @@ $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
  * @param {string} filePath 画像パス
  * @returns {Promise<string | null>} Data URL
  */
-async function tryGetImageFileDataUrl(filePath: string): Promise<string | null> {
+async function TryGetImageFileDataUrl(filePath: string): Promise<string | null> {
 	// 画像ファイルがディスク上に無い
-	if (!rawPathExists(filePath)) {
+	if (!RawPathExists(filePath)) {
 		return null;
 	}
 
 	// パスと更新時刻からなるキャッシュキー。ファイルが変わると別キー
-	const cacheKey = `img:${filePath}:${getFileMtime(filePath)}`;
+	const CACHE_KEY = `img:${filePath}:${GetFileMtime(filePath)}`;
 
 	// 同じファイルをすでに変換済みである
-	if (iconCache.has(cacheKey)) {
-		return iconCache.get(cacheKey) ?? null;
+	if (ICON_CACHE.has(CACHE_KEY)) {
+		return ICON_CACHE.get(CACHE_KEY) ?? null;
 	}
 
 	try {
 		// パスから読んだ画像。失敗時は空画像
-		const image = nativeImage.createFromPath(filePath);
+		const IMAGE = nativeImage.createFromPath(filePath);
 
 		// 画素がある
-		if (!image.isEmpty()) {
+		if (!IMAGE.isEmpty()) {
 			// 元の幅と高さ。単位は px
-			const size    = image.getSize();
+			const SIZE     = IMAGE.getSize();
 			// 長辺が 48px を超えるときだけ縮小した画像
-			const target  = Math.max(size.width, size.height) > 48 ? image.resize({ width: 48, height: 48 }) : image;
+			const TARGET   = Math.max(SIZE.width, SIZE.height) > 48 ? IMAGE.resize({ width: 48, height: 48 }) : IMAGE;
 			// PNG の Data URL
-			const dataUrl = target.toDataURL();
+			const DATA_URL = TARGET.toDataURL();
 
-			iconCache.set(cacheKey, dataUrl);
-			return dataUrl;
+			ICON_CACHE.set(CACHE_KEY, DATA_URL);
+			return DATA_URL;
 		}
 	} catch (error) {
-		logger.warn('nativeImage load failed', {
+		LOGGER.Warn('nativeImage load failed', {
 			// 読めなかった画像
 			path: filePath,
 			// 失敗理由。Error 以外は文字列化する
@@ -409,14 +409,14 @@ async function tryGetImageFileDataUrl(filePath: string): Promise<string | null> 
 	}
 
 	// Electron で読めないときの PowerShell 結果。失敗時は null
-	const fallback = await extractImageFileViaPowerShell(filePath);
+	const FALLBACK = await ExtractImageFileViaPowerShell(filePath);
 
 	// PowerShell が Data URL を返した
-	if (fallback) {
-		iconCache.set(cacheKey, fallback);
+	if (FALLBACK) {
+		ICON_CACHE.set(CACHE_KEY, FALLBACK);
 	}
 
-	return fallback;
+	return FALLBACK;
 }
 
 /**
@@ -424,8 +424,8 @@ async function tryGetImageFileDataUrl(filePath: string): Promise<string | null> 
  * @param {string} filePath ファイルパス
  * @returns {string} ファイル名
  */
-export function getBaseNameWithoutExt(filePath: string): string {
-	return path.basename(filePath, path.extname(filePath));
+export function GetBaseNameWithoutExt(filePath: string): string {
+	return PATH.basename(filePath, PATH.extname(filePath));
 }
 
 /**
@@ -434,34 +434,34 @@ export function getBaseNameWithoutExt(filePath: string): string {
  * @param {number} [iconIndex] リソース内アイコンインデックス（省略時は関連アイコン）
  * @returns {Promise<string | null>} Data URL
  */
-async function extractIconViaPowerShell(filePath: string, iconIndex?: number): Promise<string | null> {
+async function ExtractIconViaPowerShell(filePath: string, iconIndex?: number): Promise<string | null> {
 	// 対象ファイルがディスク上に無い
-	if (!rawPathExists(filePath)) {
+	if (!RawPathExists(filePath)) {
 		return null;
 	}
 
 	// 番号指定か関連アイコンか。番号が無いときは assoc
-	const cacheScope = iconIndex !== undefined ? `idx:${iconIndex}` : 'assoc';
+	const CACHE_SCOPE = iconIndex !== undefined ? `idx:${iconIndex}` : 'assoc';
 	// 抽出方法、パス、更新時刻からなるキャッシュキー
-	const cacheKey   = `ps:${cacheScope}:${filePath}:${getFileMtime(filePath)}`;
+	const CACHE_KEY   = `ps:${CACHE_SCOPE}:${filePath}:${GetFileMtime(filePath)}`;
 
 	// 同じ条件の抽出結果がメモリにある
-	if (iconCache.has(cacheKey)) {
-		return iconCache.get(cacheKey) ?? null;
+	if (ICON_CACHE.has(CACHE_KEY)) {
+		return ICON_CACHE.get(CACHE_KEY) ?? null;
 	}
 
 	// PowerShell の単一引用符を重ねたパス
-	const escapedPath      = filePath.replace(/'/g, "''");
+	const ESCAPED_PATH        = filePath.replace(/'/g, "''");
 	// 書き出す一辺。単位は px
-	const outputSize       = 48;
+	const OUTPUT_SIZE         = 48;
 	// 番号があり、0 以上であり、かつショートカットでない。どれか欠けると関連アイコン
-	const useExtractIconEx = iconIndex !== undefined && iconIndex >= 0 && path.extname(filePath).toLowerCase() !== '.lnk';
+	const USE_EXTRACT_ICON_EX = iconIndex !== undefined && iconIndex >= 0 && PATH.extname(filePath).toLowerCase() !== '.lnk';
 
 	// アイコン取得までの PowerShell。番号指定と関連アイコンで分かれる
 	let scriptHead: string;
 
 	// ExtractIconEx で番号指定する
-	if (useExtractIconEx) {
+	if (USE_EXTRACT_ICON_EX) {
 		scriptHead = `
 # 失敗したら止める。警告で続行しない
 $ErrorActionPreference = 'Stop'
@@ -475,7 +475,7 @@ public class TmsIconExtract {
 }
 '@
 # アイコンを取る実行ファイル
-$p = '${escapedPath}'
+$p = '${ESCAPED_PATH}'
 # 実行ファイル内のアイコン番号。0 以上
 $idx = ${iconIndex}
 # 大きいアイコンの受け口。取れなければゼロ
@@ -493,7 +493,7 @@ $icon = [System.Drawing.Icon]::FromHandle($large[0])
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 # 関連付けからアイコンを取るファイル
-$p = '${escapedPath}'
+$p = '${ESCAPED_PATH}'
 # 関連付けアイコン。無いときは null
 $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($p)
 # 関連付けアイコンが無い。PNG は作らず終了コード 2
@@ -502,9 +502,9 @@ if ($null -eq $icon) { exit 2 }
 	}
 
 	// PNG 化までを行う PowerShell の末尾。先頭の取得方法とは独立
-	const scriptTail = `
+	const SCRIPT_TAIL = `
 # 書き出す一辺。単位は px
-$size = ${outputSize}
+$size = ${OUTPUT_SIZE}
 # 透過 PNG の描画先
 $bmp = New-Object System.Drawing.Bitmap $size, $size
 # 描画コンテキスト
@@ -523,22 +523,22 @@ $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
 
 	try {
 		// PowerShell の標準出力。空なら抽出失敗
-		const stdout = await runPowerShellUtf8(scriptHead + scriptTail, 15000);
+		const STDOUT = await RunPowerShellUtf8(scriptHead + SCRIPT_TAIL, 15000);
 		// PNG の Base64。前後空白を含む生の出力
-		const base64 = stdout;
+		const BASE64 = STDOUT;
 
 		// Base64 が空である
-		if (!base64) {
+		if (!BASE64) {
 			return null;
 		}
 
 		// レンダラーへ渡す Data URL
-		const dataUrl = `data:image/png;base64,${base64}`;
+		const DATA_URL = `data:image/png;base64,${BASE64}`;
 
-		iconCache.set(cacheKey, dataUrl);
-		return dataUrl;
+		ICON_CACHE.set(CACHE_KEY, DATA_URL);
+		return DATA_URL;
 	} catch (error) {
-		logger.warn('PowerShell icon extraction failed', {
+		LOGGER.Warn('PowerShell icon extraction failed', {
 			// 抽出できなかったファイル
 			path: filePath,
 			// 指定番号。関連アイコンのときは null
@@ -555,40 +555,40 @@ $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
  * @param {string} filePath 正規化済みパス
  * @returns {Promise<string | null>} Data URL
  */
-async function tryGetFileIconElectron(filePath: string): Promise<string | null> {
+async function TryGetFileIconElectron(filePath: string): Promise<string | null> {
 	// 対象ファイルがディスク上に無い
-	if (!rawPathExists(filePath)) {
+	if (!RawPathExists(filePath)) {
 		return null;
 	}
 
 	// ショートカットは Electron の getFileIcon を使わない
-	if (path.extname(filePath).toLowerCase() === '.lnk') {
+	if (PATH.extname(filePath).toLowerCase() === '.lnk') {
 		return null;
 	}
 
 	// 画像ファイルは別経路で読む
-	if (isImageIconFile(filePath)) {
+	if (IsImageIconFile(filePath)) {
 		return null;
 	}
 
 	// パスと更新時刻からなるキャッシュキー
-	const cacheKey = `electron:${filePath}:${getFileMtime(filePath)}`;
+	const CACHE_KEY = `electron:${filePath}:${GetFileMtime(filePath)}`;
 
 	// 同じファイルの結果がメモリにある
-	if (iconCache.has(cacheKey)) {
-		return iconCache.get(cacheKey) ?? null;
+	if (ICON_CACHE.has(CACHE_KEY)) {
+		return ICON_CACHE.get(CACHE_KEY) ?? null;
 	}
 
 	try {
 		// OS が返す大きいアイコン
-		const image   = await app.getFileIcon(filePath, { size: 'large' });
+		const IMAGE    = await app.getFileIcon(filePath, { size: 'large' });
 		// PNG の Data URL
-		const dataUrl = image.toDataURL();
+		const DATA_URL = IMAGE.toDataURL();
 
-		iconCache.set(cacheKey, dataUrl);
-		return dataUrl;
+		ICON_CACHE.set(CACHE_KEY, DATA_URL);
+		return DATA_URL;
 	} catch (error) {
-		logger.warn('Electron icon extraction failed', {
+		LOGGER.Warn('Electron icon extraction failed', {
 			// 抽出できなかったファイル
 			path: filePath,
 			// 失敗理由。Error 以外は文字列化する
@@ -603,28 +603,28 @@ async function tryGetFileIconElectron(filePath: string): Promise<string | null> 
  * @param {IconRequest} request リクエスト
  * @returns {Promise<string | null>} Data URL
  */
-async function tryIconRequest(request: IconRequest): Promise<string | null> {
+async function TryIconRequest(request: IconRequest): Promise<string | null> {
 	// 対象ファイルがディスク上に無い
-	if (!rawPathExists(request.path)) {
+	if (!RawPathExists(request.path)) {
 		return null;
 	}
 
 	// Electron API で取る
 	if (request.method === 'electron') {
-		return tryGetFileIconElectron(request.path);
+		return TryGetFileIconElectron(request.path);
 	}
 
 	// 画像ファイルとして読む
 	if (request.method === 'image') {
-		return tryGetImageFileDataUrl(request.path);
+		return TryGetImageFileDataUrl(request.path);
 	}
 
 	// 番号が指定されている
 	if (request.method === 'indexed' && request.iconIndex !== undefined) {
-		return extractIconViaPowerShell(request.path, request.iconIndex);
+		return ExtractIconViaPowerShell(request.path, request.iconIndex);
 	}
 
-	return extractIconViaPowerShell(request.path);
+	return ExtractIconViaPowerShell(request.path);
 }
 
 /**
@@ -633,9 +633,9 @@ async function tryIconRequest(request: IconRequest): Promise<string | null> {
  * @param {string} dataUrl Data URL
  * @returns {string} Data URL
  */
-function rememberResolvedIcon(cacheKey: string, dataUrl: string): string {
-	iconCache.set(cacheKey, dataUrl);
-	writeIconToDiskCache(cacheKey, dataUrl);
+function RememberResolvedIcon(cacheKey: string, dataUrl: string): string {
+	ICON_CACHE.set(cacheKey, dataUrl);
+	WriteIconToDiskCache(cacheKey, dataUrl);
 	return dataUrl;
 }
 
@@ -644,59 +644,59 @@ function rememberResolvedIcon(cacheKey: string, dataUrl: string): string {
  * @param {string} filePath exe/lnk または画像パス
  * @returns {Promise<string | null>} Data URL（失敗時 null）
  */
-export async function getIconDataUrl(filePath: string): Promise<string | null> {
+export async function GetIconDataUrl(filePath: string): Promise<string | null> {
 	// ----------------------------------------------
 	// メモリとディスクのキャッシュを見る
 	// ----------------------------------------------
 	// 正規化済みパス。空なら取得しない
-	const normalized = normalizeExecutablePath(filePath);
+	const NORMALIZED = NormalizeExecutablePath(filePath);
 
 	// パスが空である
-	if (!normalized) {
+	if (!NORMALIZED) {
 		return null;
 	}
 
 	// パスと更新時刻からなる解決済みキャッシュのキー
-	const resolvedCacheKey = buildResolvedIconCacheKey(normalized, getFileMtime(normalized));
+	const RESOLVED_CACHE_KEY = BuildResolvedIconCacheKey(NORMALIZED, GetFileMtime(NORMALIZED));
 
 	// 同じファイルの Data URL がメモリにある
-	if (iconCache.has(resolvedCacheKey)) {
-		return iconCache.get(resolvedCacheKey) ?? null;
+	if (ICON_CACHE.has(RESOLVED_CACHE_KEY)) {
+		return ICON_CACHE.get(RESOLVED_CACHE_KEY) ?? null;
 	}
 
 	// ディスクに残っている Data URL。無ければ null
-	const cachedOnDisk = readIconFromDiskCache(resolvedCacheKey);
+	const CACHED_ON_DISK = ReadIconFromDiskCache(RESOLVED_CACHE_KEY);
 
 	// ディスクキャッシュがヒットした
-	if (cachedOnDisk) {
-		iconCache.set(resolvedCacheKey, cachedOnDisk);
-		return cachedOnDisk;
+	if (CACHED_ON_DISK) {
+		ICON_CACHE.set(RESOLVED_CACHE_KEY, CACHED_ON_DISK);
+		return CACHED_ON_DISK;
 	}
 
 	// ----------------------------------------------
 	// 画像か、実行ファイルのアイコンを抽出する
 	// ----------------------------------------------
 	// 画像ファイルである
-	if (isImageIconFile(normalized)) {
+	if (IsImageIconFile(NORMALIZED)) {
 		// 画像から得た Data URL。失敗時は null
-		const imageDataUrl = await tryGetImageFileDataUrl(normalized);
+		const IMAGE_DATA_URL = await TryGetImageFileDataUrl(NORMALIZED);
 
 		// 画像の Data URL を得られた
-		if (imageDataUrl) {
-			return rememberResolvedIcon(resolvedCacheKey, imageDataUrl);
+		if (IMAGE_DATA_URL) {
+			return RememberResolvedIcon(RESOLVED_CACHE_KEY, IMAGE_DATA_URL);
 		}
 	}
 
 	// 優先順の抽出候補
-	const requests = buildIconRequests(normalized);
+	const REQUESTS = BuildIconRequests(NORMALIZED);
 
-	for (const request of requests) {
+	for (const REQUEST of REQUESTS) {
 		// この候補の Data URL。失敗時は null
-		const dataUrl = await tryIconRequest(request);
+		const DATA_URL = await TryIconRequest(REQUEST);
 
 		// 候補から Data URL を得られた
-		if (dataUrl) {
-			return rememberResolvedIcon(resolvedCacheKey, dataUrl);
+		if (DATA_URL) {
+			return RememberResolvedIcon(RESOLVED_CACHE_KEY, DATA_URL);
 		}
 	}
 
@@ -708,14 +708,14 @@ export async function getIconDataUrl(filePath: string): Promise<string | null> {
  * @param {string} filePath exe パス
  * @returns {Promise<ProductInfo>} 製品情報
  */
-export async function getProductInfo(filePath: string): Promise<ProductInfo> {
+export async function GetProductInfo(filePath: string): Promise<ProductInfo> {
 	// ----------------------------------------------
 	// 拡張子に応じて製品情報を取る
 	// ----------------------------------------------
 	// 正規化済みパス。空なら製品情報を取れない
-	const normalized            = normalizeExecutablePath(filePath);
+	const NORMALIZED            = NormalizeExecutablePath(filePath);
 	// 取得できないときの空の製品情報
-	const fallback: ProductInfo = {
+	const FALLBACK: ProductInfo = {
 		// ファイル説明。取れないときは空
 		fileDescription: '',
 		// 製品名。取れないときは空
@@ -723,24 +723,24 @@ export async function getProductInfo(filePath: string): Promise<ProductInfo> {
 	};
 
 	// パスが空、またはディスク上に無い
-	if (!normalized || !rawPathExists(normalized)) {
-		return fallback;
+	if (!NORMALIZED || !RawPathExists(NORMALIZED)) {
+		return FALLBACK;
 	}
 
 	// 拡張子。小文字
-	const ext = path.extname(normalized).toLowerCase();
+	const EXT = PATH.extname(NORMALIZED).toLowerCase();
 
 	// ショートカットである
-	if (ext === '.lnk') {
+	if (EXT === '.lnk') {
 		try {
 			// ショートカットの中身
-			const link   = shell.readShortcutLink(normalized);
+			const LINK   = shell.readShortcutLink(NORMALIZED);
 			// リンク先。未設定は空
-			const target = normalizeExecutablePath(link.target);
+			const TARGET = NormalizeExecutablePath(LINK.target);
 
 			// リンク先があり、存在し、かつ exe である
-			if (target && rawPathExists(target) && path.extname(target).toLowerCase() === '.exe') {
-				return getProductInfo(target);
+			if (TARGET && RawPathExists(TARGET) && PATH.extname(TARGET).toLowerCase() === '.exe') {
+				return GetProductInfo(TARGET);
 			}
 		} catch {
 			// ショートカット名をフォールバック
@@ -748,43 +748,43 @@ export async function getProductInfo(filePath: string): Promise<ProductInfo> {
 
 		return {
 			// ショートカットのファイル名を説明の代わりに使う
-			fileDescription: getBaseNameWithoutExt(normalized),
+			fileDescription: GetBaseNameWithoutExt(NORMALIZED),
 			// 製品名は不明
 			productName: ''
 		};
 	}
 
 	// exe 以外である
-	if (ext !== '.exe') {
+	if (EXT !== '.exe') {
 		return {
 			// ファイル名を説明の代わりに使う
-			fileDescription: getBaseNameWithoutExt(normalized),
+			fileDescription: GetBaseNameWithoutExt(NORMALIZED),
 			// 製品名は不明
 			productName: ''
 		};
 	}
 
 	// PowerShell の単一引用符を重ねたパス
-	const escapedPath = normalized.replace(/'/g, "''");
+	const ESCAPED_PATH = NORMALIZED.replace(/'/g, "''");
 
 	try {
 		// VersionInfo の JSON。失敗時は catch へ落ちる
-		const stdout = await runPowerShellUtf8(`(Get-Item -LiteralPath '${escapedPath}').VersionInfo | Select-Object FileDescription,ProductName | ConvertTo-Json -Compress`);
+		const STDOUT = await RunPowerShellUtf8(`(Get-Item -LiteralPath '${ESCAPED_PATH}').VersionInfo | Select-Object FileDescription,ProductName | ConvertTo-Json -Compress`);
 
 		// 解析した FileDescription と ProductName。欠落時は未設定
-		const parsed = JSON.parse(stdout) as {
+		const PARSED = JSON.parse(STDOUT) as {
 			FileDescription?: string;
 			ProductName?: string;
 		};
 
 		return {
 			// ファイル説明。空白だけなら空
-			fileDescription: (parsed.FileDescription ?? '').trim(),
+			fileDescription: (PARSED.FileDescription ?? '').trim(),
 			// 製品名。空白だけなら空
-			productName: (parsed.ProductName ?? '').trim()
+			productName: (PARSED.ProductName ?? '').trim()
 		};
 	} catch (error) {
-		logger.warn('Product info extraction failed', {
+		LOGGER.Warn('Product info extraction failed', {
 			// 読めなかったファイル
 			path: filePath,
 			// 失敗理由。Error 以外は文字列化する
@@ -793,7 +793,7 @@ export async function getProductInfo(filePath: string): Promise<ProductInfo> {
 
 		return {
 			// ファイル名を説明の代わりに使う
-			fileDescription: getBaseNameWithoutExt(normalized),
+			fileDescription: GetBaseNameWithoutExt(NORMALIZED),
 			// 製品名は不明
 			productName: ''
 		};
@@ -805,38 +805,38 @@ export async function getProductInfo(filePath: string): Promise<ProductInfo> {
  * @param {string} filePath exe/lnk パス
  * @returns {Promise<string>} アプリ名
  */
-export async function resolveAppName(filePath: string): Promise<string> {
+export async function ResolveAppName(filePath: string): Promise<string> {
 	// 正規化済みパス。空なら名前を決められない
-	const normalized = normalizeExecutablePath(filePath);
+	const NORMALIZED = NormalizeExecutablePath(filePath);
 
 	// パスが空である
-	if (!normalized) {
+	if (!NORMALIZED) {
 		return '';
 	}
 
 	// 拡張子。小文字
-	const ext            = path.extname(normalized).toLowerCase();
+	const EXT              = PATH.extname(NORMALIZED).toLowerCase();
 	// ショートカットの表示名。lnk 以外は空
-	const lnkDisplayName = ext === '.lnk' ? getBaseNameWithoutExt(normalized) : '';
+	const LNK_DISPLAY_NAME = EXT === '.lnk' ? GetBaseNameWithoutExt(NORMALIZED) : '';
 	// ファイル説明と製品名。取れない項目は空
-	const info           = await getProductInfo(normalized);
+	const INFO             = await GetProductInfo(NORMALIZED);
 
 	// ファイル説明が製品名として使える
-	if (isReadableProductText(info.fileDescription)) {
-		return info.fileDescription;
+	if (IsReadableProductText(INFO.fileDescription)) {
+		return INFO.fileDescription;
 	}
 
 	// 製品名が使える
-	if (isReadableProductText(info.productName)) {
-		return info.productName;
+	if (IsReadableProductText(INFO.productName)) {
+		return INFO.productName;
 	}
 
 	// ショートカット名がある
-	if (lnkDisplayName) {
-		return lnkDisplayName;
+	if (LNK_DISPLAY_NAME) {
+		return LNK_DISPLAY_NAME;
 	}
 
-	return getBaseNameWithoutExt(normalized);
+	return GetBaseNameWithoutExt(NORMALIZED);
 }
 
 /**
@@ -845,7 +845,7 @@ export async function resolveAppName(filePath: string): Promise<string> {
  * @param {{ failureLogMode?: ShortcutReadFailureLogMode }} [options] ログ出力設定
  * @returns {Promise<{ target: string; args: string; cwd: string; appUserModelId: string } | null>} 解決結果
  */
-export async function readShortcut(
+export async function ReadShortcut(
 	lnkPath: string,
 	options?: { failureLogMode?: ShortcutReadFailureLogMode }
 ): Promise<{
@@ -855,45 +855,45 @@ export async function readShortcut(
 	appUserModelId: string;
 } | null> {
 	// 正規化済みの lnk パス。空なら読めない
-	const normalized = normalizeExecutablePath(lnkPath);
+	const NORMALIZED = NormalizeExecutablePath(lnkPath);
 
 	// パスが空である
-	if (!normalized) {
+	if (!NORMALIZED) {
 		return null;
 	}
 
 	try {
 		// シェルが読んだショートカット
-		const link = shell.readShortcutLink(normalized);
+		const LINK = shell.readShortcutLink(NORMALIZED);
 
 		return {
 			// リンク先。未設定は空
-			target: normalizeExecutablePath(link.target),
+			target: NormalizeExecutablePath(LINK.target),
 			// 引数。未設定は空
-			args: link.args ?? '',
+			args: LINK.args ?? '',
 			// 作業ディレクトリ。未設定は空
-			cwd: normalizeExecutablePath(link.cwd ?? ''),
+			cwd: NormalizeExecutablePath(LINK.cwd ?? ''),
 			// AppUserModelID。未設定は空
-			appUserModelId: link.appUserModelId ?? ''
+			appUserModelId: LINK.appUserModelId ?? ''
 		};
 	} catch (error) {
 		// ログへ出す失敗理由。Error 以外は文字列化する
-		const message        = error instanceof Error ? error.message : String(error);
+		const MESSAGE          = error instanceof Error ? error.message : String(error);
 		// ログの出し方。未指定は毎回
-		const failureLogMode = options?.failureLogMode ?? 'always';
+		const FAILURE_LOG_MODE = options?.failureLogMode ?? 'always';
 		// 同じ失敗を一度だけにするためのキー
-		const logKey         = `${normalized.toLowerCase()}\n${message}`;
+		const LOG_KEY          = `${NORMALIZED.toLowerCase()}\n${MESSAGE}`;
 		// always、または once かつ未出力である
-		const shouldLog      = failureLogMode === 'always' || (failureLogMode === 'once' && !loggedShortcutReadFailures.has(logKey));
+		const SHOULD_LOG       = FAILURE_LOG_MODE === 'always' || (FAILURE_LOG_MODE === 'once' && !LOGGED_SHORTCUT_READ_FAILURES.has(LOG_KEY));
 
 		// この失敗をログへ出す
-		if (shouldLog) {
-			loggedShortcutReadFailures.add(logKey);
-			logger.warn('Shortcut read failed', {
+		if (SHOULD_LOG) {
+			LOGGED_SHORTCUT_READ_FAILURES.add(LOG_KEY);
+			LOGGER.Warn('Shortcut read failed', {
 				// 読めなかったショートカット
-				path: normalized,
+				path: NORMALIZED,
 				// 失敗理由
-				error: message
+				error: MESSAGE
 			});
 		}
 

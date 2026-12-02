@@ -5,12 +5,12 @@
  */
 import { Buffer } from 'node:buffer';
 import { spawn } from 'node:child_process';
-import path from 'node:path';
+import PATH from 'node:path';
 import { app, dialog, shell } from 'electron';
 import type { BrowserWindow } from 'electron';
-import { logger } from './logger';
-import { isValidExecutablePath, normalizeExecutablePath, pathExists, readShortcut } from './native';
-import { getOutlookClassicLaunchAction, isOutlookClassicExecutable, runOutlookClassicGuard } from './outlook-classic';
+import { LOGGER } from './logger';
+import { IsValidExecutablePath, NormalizeExecutablePath, PathExists, ReadShortcut } from './native';
+import { GetOutlookClassicLaunchAction, IsOutlookClassicExecutable, RunOutlookClassicGuard } from './outlook-classic';
 import type { OutlookClassicGuardResult } from './outlook-classic';
 import type { LaunchResult } from './types';
 
@@ -33,39 +33,39 @@ type OutlookClassicPrelaunchResult = { action: 'continue' } | { action: 'activat
  * ショートカット起動用 VBS スクリプトのパス
  * @returns {string} VBS パス
  */
-function getLaunchShortcutScriptPath(): string {
+function GetLaunchShortcutScriptPath(): string {
 	// パッケージ済みなら resources、開発時はアプリ直下
 	if (app.isPackaged) {
-		return path.join(process.resourcesPath, 'launch-shortcut.vbs');
+		return PATH.join(process.resourcesPath, 'launch-shortcut.vbs');
 	}
 
-	return path.join(app.getAppPath(), 'resources', 'launch-shortcut.vbs');
+	return PATH.join(app.getAppPath(), 'resources', 'launch-shortcut.vbs');
 }
 
 /**
  * GUI 実行ファイル起動用 VBS スクリプトのパス
  * @returns {string} VBS パス
  */
-function getLaunchExeScriptPath(): string {
+function GetLaunchExeScriptPath(): string {
 	// パッケージ済みなら resources、開発時はアプリ直下
 	if (app.isPackaged) {
-		return path.join(process.resourcesPath, 'launch-exe.vbs');
+		return PATH.join(process.resourcesPath, 'launch-exe.vbs');
 	}
 
-	return path.join(app.getAppPath(), 'resources', 'launch-exe.vbs');
+	return PATH.join(app.getAppPath(), 'resources', 'launch-exe.vbs');
 }
 
 /**
  * Outlook classic guard 用 PowerShell スクリプトのパス
  * @returns {string} PowerShell パス
  */
-function getOutlookClassicGuardScriptPath(): string {
+function GetOutlookClassicGuardScriptPath(): string {
 	// パッケージ済みなら resources、開発時はアプリ直下
 	if (app.isPackaged) {
-		return path.join(process.resourcesPath, 'outlook-classic-guard.ps1');
+		return PATH.join(process.resourcesPath, 'outlook-classic-guard.ps1');
 	}
 
-	return path.join(app.getAppPath(), 'resources', 'outlook-classic-guard.ps1');
+	return PATH.join(app.getAppPath(), 'resources', 'outlook-classic-guard.ps1');
 }
 
 /**
@@ -73,7 +73,7 @@ function getOutlookClassicGuardScriptPath(): string {
  * @param {BrowserWindow} win メインウィンドウ
  * @param {'stay' | 'minimize' | 'close'} behavior 挙動
  */
-function applyLaunchBehavior(win: BrowserWindow, behavior: 'stay' | 'minimize' | 'close'): void {
+function ApplyLaunchBehavior(win: BrowserWindow, behavior: 'stay' | 'minimize' | 'close'): void {
 	// 起動後にランチャーを最小化する
 	if (behavior === 'minimize') {
 		win.minimize();
@@ -92,12 +92,13 @@ function applyLaunchBehavior(win: BrowserWindow, behavior: 'stay' | 'minimize' |
  * @param {string[]} argList 引数
  * @param {string} [cwd] 作業ディレクトリ
  * @param {boolean} [windowsHide=false] ウィンドウ非表示
+ * @param {boolean} [verbatim=false] 引数を引用符で包み直さず、そのまま渡す（windowsVerbatimArguments）
  * @returns {Promise<void>}
  */
-function spawnDetached(command: string, argList: string[], cwd?: string, windowsHide = false, verbatim = false): Promise<void> {
+function SpawnDetached(command: string, argList: string[], cwd?: string, windowsHide = false, verbatim = false): Promise<void> {
 	return new Promise((resolve, reject) => {
 		// 親終了の影響を受けない子プロセス
-		const child = spawn(command, argList, {
+		const CHILD = spawn(command, argList, {
 			// 作業ディレクトリ。空なら親のカレントを使う
 			cwd: cwd || undefined,
 			// 親の終了で子を巻き込まない
@@ -110,8 +111,8 @@ function spawnDetached(command: string, argList: string[], cwd?: string, windows
 			windowsVerbatimArguments: verbatim
 		});
 
-		child.once('error', reject);
-		child.unref();
+		CHILD.once('error', reject);
+		CHILD.unref();
 		resolve();
 	});
 }
@@ -124,14 +125,14 @@ function spawnDetached(command: string, argList: string[], cwd?: string, windows
  * @param {boolean} [windowsHide=false] ウィンドウ非表示
  * @returns {Promise<void>}
  */
-function spawnAndWait(command: string, argList: string[], cwd?: string, windowsHide = false): Promise<void> {
+function SpawnAndWait(command: string, argList: string[], cwd?: string, windowsHide = false): Promise<void> {
 	return new Promise((resolve, reject) => {
 		// 標準出力の断片。終了時に結合する
-		const stdoutChunks: string[] = [];
+		const STDOUT_CHUNKS: string[] = [];
 		// 標準エラーの断片。終了時に結合する
-		const stderrChunks: string[] = [];
+		const STDERR_CHUNKS: string[] = [];
 		// 終了コードを待つ子プロセス
-		const child                  = spawn(command, argList, {
+		const CHILD                   = spawn(command, argList, {
 			// 作業ディレクトリ。空なら親のカレントを使う
 			cwd: cwd || undefined,
 			// 入力は捨て、出力だけ受け取る
@@ -140,25 +141,25 @@ function spawnAndWait(command: string, argList: string[], cwd?: string, windowsH
 			windowsHide
 		});
 
-		child.stdout.setEncoding('utf8');
-		child.stderr.setEncoding('utf8');
+		CHILD.stdout.setEncoding('utf8');
+		CHILD.stderr.setEncoding('utf8');
 
-		child.stdout.on('data', (chunk: string) => {
-			stdoutChunks.push(chunk);
+		CHILD.stdout.on('data', (chunk: string) => {
+			STDOUT_CHUNKS.push(chunk);
 		});
 
-		child.stderr.on('data', (chunk: string) => {
-			stderrChunks.push(chunk);
+		CHILD.stderr.on('data', (chunk: string) => {
+			STDERR_CHUNKS.push(chunk);
 		});
 
-		child.once('error', reject);
-		child.once('close', (code) => {
+		CHILD.once('error', reject);
+		CHILD.once('close', (code) => {
 			// 標準出力。前後空白は除く。無ければ空
-			const stdoutText = stdoutChunks.join('').trim();
+			const STDOUT_TEXT = STDOUT_CHUNKS.join('').trim();
 			// 標準エラー。前後空白は除く。無ければ空
-			const stderrText = stderrChunks.join('').trim();
+			const STDERR_TEXT = STDERR_CHUNKS.join('').trim();
 			// 失敗メッセージに載せる本文。標準エラーが空なら標準出力
-			const detail     = stderrText || stdoutText;
+			const DETAIL      = STDERR_TEXT || STDOUT_TEXT;
 
 			// 終了コード 0 は成功
 			if (code === 0) {
@@ -166,7 +167,7 @@ function spawnAndWait(command: string, argList: string[], cwd?: string, windowsH
 				return;
 			}
 
-			reject(new Error(`${command} exited with code ${code ?? 'unknown'}${detail ? `: ${detail}` : ''}`));
+			reject(new Error(`${command} exited with code ${code ?? 'unknown'}${DETAIL ? `: ${DETAIL}` : ''}`));
 		});
 	});
 }
@@ -176,7 +177,7 @@ function spawnAndWait(command: string, argList: string[], cwd?: string, windowsH
  * @param {string} script PowerShell スクリプト
  * @returns {string} Base64 文字列
  */
-function encodePowerShellCommand(script: string): string {
+function EncodePowerShellCommand(script: string): string {
 	return Buffer.from(script, 'utf16le').toString('base64');
 }
 
@@ -185,7 +186,7 @@ function encodePowerShellCommand(script: string): string {
  * @param {string} value 引数値
  * @returns {string} クォート済み引数
  */
-function quoteWindowsArgument(value: string): string {
+function QuoteWindowsArgument(value: string): string {
 	// 空の引数は空のクォートにする
 	if (!value) {
 		return '""';
@@ -201,9 +202,9 @@ function quoteWindowsArgument(value: string): string {
  * @param {string} workingDir 作業ディレクトリ
  * @returns {Promise<void>}
  */
-async function startProcessElevated(filePath: string, argumentLine: string, workingDir: string): Promise<void> {
+async function StartProcessElevated(filePath: string, argumentLine: string, workingDir: string): Promise<void> {
 	// Start-Process へ渡す JSON を UTF-8 Base64 にしたもの
-	const payload = Buffer.from(
+	const PAYLOAD = Buffer.from(
 		JSON.stringify({
 			// 昇格して起動する実行ファイル
 			filePath: filePath,
@@ -215,7 +216,7 @@ async function startProcessElevated(filePath: string, argumentLine: string, work
 		'utf8'
 	).toString('base64');
 	// EncodedCommand に載せる PowerShell。payload を展開して RunAs する
-	const script  = `
+	const SCRIPT  = `
 # 失敗したら止める。警告で続行しない
 $ErrorActionPreference = 'Stop'
 # コンソール出力を BOM なし UTF-8 にする
@@ -223,7 +224,7 @@ $ErrorActionPreference = 'Stop'
 # パイプライン出力のエンコード。コンソール出力と揃える
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 # Base64 から戻した起動パラメータ。filePath、argumentLine、workingDir を持つ
-$payload = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${payload}')) | ConvertFrom-Json
+$payload = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${PAYLOAD}')) | ConvertFrom-Json
 # Start-Process の引数。FilePath と Verb は必須
 $params = @{
 	# 昇格して起動する実行ファイル
@@ -246,7 +247,7 @@ if (-not [string]::IsNullOrWhiteSpace($workingDir)) {
 Start-Process @params
 `;
 
-	await spawnAndWait('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encodePowerShellCommand(script)], undefined, true);
+	await SpawnAndWait('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', EncodePowerShellCommand(SCRIPT)], undefined, true);
 }
 
 /**
@@ -256,15 +257,15 @@ Start-Process @params
  * @param {string} argString 引数文字列
  * @returns {string[]} 引数配列
  */
-function parseWindowsArgs(argString: string): string[] {
+function ParseWindowsArgs(argString: string): string[] {
 	// 分割結果。空入力のときは空配列のまま返す
-	const result: string[] = [];
+	const RESULT: string[] = [];
 	// 前後空白を除いた入力。空なら引数なし
-	const trimmed          = argString.trim();
+	const TRIMMED          = argString.trim();
 
 	// 引数文字列が空である
-	if (!trimmed) {
-		return result;
+	if (!TRIMMED) {
+		return RESULT;
 	}
 
 	// 組み立て中の 1 引数。クォート中は空白も含む
@@ -274,19 +275,19 @@ function parseWindowsArgs(argString: string): string[] {
 	// 空クォートも含め、出力すべき内容があるか。未着手は false
 	let hasContent = false;
 
-	for (const ch of trimmed) {
+	for (const CH of TRIMMED) {
 		// クォートの開始または終了である
-		if (ch === '"') {
+		if (CH === '"') {
 			inQuotes   = !inQuotes;
 			hasContent = true;
 			continue;
 		}
 
 		// クォートの外であり、かつ空白である。どちらか欠けると区切らない
-		if (!inQuotes && /\s/.test(ch)) {
+		if (!inQuotes && /\s/.test(CH)) {
 			// 空白の前に引数の中身がある
 			if (hasContent) {
-				result.push(current);
+				RESULT.push(current);
 				current    = '';
 				hasContent = false;
 			}
@@ -294,16 +295,16 @@ function parseWindowsArgs(argString: string): string[] {
 			continue;
 		}
 
-		current   += ch;
+		current   += CH;
 		hasContent = true;
 	}
 
 	// 末尾に未出力の引数がある
 	if (hasContent) {
-		result.push(current);
+		RESULT.push(current);
 	}
 
-	return result;
+	return RESULT;
 }
 
 /**
@@ -311,16 +312,16 @@ function parseWindowsArgs(argString: string): string[] {
  * @param {string} targetPath 実行パス
  * @returns {boolean} コンソール系なら true
  */
-function isConsoleScriptTarget(targetPath: string): boolean {
+function IsConsoleScriptTarget(targetPath: string): boolean {
 	// 比較用のファイル名。小文字
-	const base = path.basename(targetPath).toLowerCase();
+	const BASE = PATH.basename(targetPath).toLowerCase();
 
 	// コンソールを出すインタプリタ本体である
-	if (CONSOLE_INTERPRETERS.has(base)) {
+	if (CONSOLE_INTERPRETERS.has(BASE)) {
 		return true;
 	}
 
-	return SCRIPT_EXTENSIONS.has(path.extname(targetPath).toLowerCase());
+	return SCRIPT_EXTENSIONS.has(PATH.extname(targetPath).toLowerCase());
 }
 
 /**
@@ -328,8 +329,8 @@ function isConsoleScriptTarget(targetPath: string): boolean {
  * @param {string} targetPath 実行パス
  * @returns {boolean} direct 起動対象なら true
  */
-function shouldLaunchGuiDirectly(targetPath: string): boolean {
-	return DIRECT_GUI_EXECUTABLES.has(path.basename(targetPath).toLowerCase());
+function ShouldLaunchGuiDirectly(targetPath: string): boolean {
+	return DIRECT_GUI_EXECUTABLES.has(PATH.basename(targetPath).toLowerCase());
 }
 
 /**
@@ -338,11 +339,11 @@ function shouldLaunchGuiDirectly(targetPath: string): boolean {
  * @param {OutlookClassicGuardResult} guardResult guard 結果
  * @returns {Promise<boolean>} 再起動を続行するなら true
  */
-async function confirmTerminateOutlookClassic(win: BrowserWindow, guardResult: OutlookClassicGuardResult): Promise<boolean> {
+async function ConfirmTerminateOutlookClassic(win: BrowserWindow, guardResult: OutlookClassicGuardResult): Promise<boolean> {
 	// 表示用の PID 列。プロセスが無ければ空
-	const processIds = guardResult.processIds.join(', ');
+	const PROCESS_IDS = guardResult.processIds.join(', ');
 	// ダイアログの選択。0 が再起動、1 がキャンセル
-	const result     = await dialog.showMessageBox(win, {
+	const RESULT      = await dialog.showMessageBox(win, {
 		// 警告アイコン
 		type: 'warning',
 		// 左が再起動、右がキャンセル
@@ -358,10 +359,10 @@ async function confirmTerminateOutlookClassic(win: BrowserWindow, guardResult: O
 		// 本文
 		message: 'Outlook のプロセスは残っていますが、表示中のウィンドウが見つかりません。',
 		// 注意と、PID があるときだけ付ける行
-		detail: ['未保存のメールや同期処理がある場合はキャンセルしてください。', `残留プロセスを終了して Outlook を再起動しますか？${processIds ? `\nPID: ${processIds}` : ''}`].join('\n')
+		detail: ['未保存のメールや同期処理がある場合はキャンセルしてください。', `残留プロセスを終了して Outlook を再起動しますか？${PROCESS_IDS ? `\nPID: ${PROCESS_IDS}` : ''}`].join('\n')
 	});
 
-	return result.response === 0;
+	return RESULT.response === 0;
 }
 
 /**
@@ -371,35 +372,35 @@ async function confirmTerminateOutlookClassic(win: BrowserWindow, guardResult: O
  * @param {string} targetPath 起動対象パス
  * @returns {Promise<OutlookClassicPrelaunchResult>} 起動前処理結果
  */
-async function activateOutlookClassicWindow(scriptPath: string, sourcePath: string, targetPath: string): Promise<OutlookClassicPrelaunchResult> {
+async function ActivateOutlookClassicWindow(scriptPath: string, sourcePath: string, targetPath: string): Promise<OutlookClassicPrelaunchResult> {
 	// 前面化の成否。ウィンドウが消えていれば windows は空
-	const guardResult = await runOutlookClassicGuard(scriptPath, 'activate');
+	const GUARD_RESULT = await RunOutlookClassicGuard(scriptPath, 'activate');
 
 	// 前面化するウィンドウが残っていない
-	if (guardResult.windows.length === 0) {
-		logger.warn('Outlook classic window disappeared before activation', {
+	if (GUARD_RESULT.windows.length === 0) {
+		LOGGER.Warn('Outlook classic window disappeared before activation', {
 			// ランチャーに登録されたパス
 			path: sourcePath,
 			// 解決した起動対象
 			target: targetPath,
 			// 検査時点の PID。無ければ空
-			processIds: guardResult.processIds
+			processIds: GUARD_RESULT.processIds
 		});
 		return { action: 'continue' };
 	}
 
-	logger.info('Outlook classic window activation requested', {
+	LOGGER.Info('Outlook classic window activation requested', {
 		// ランチャーに登録されたパス
 		path: sourcePath,
 		// 解決した起動対象
 		target: targetPath,
 		// 前面化できた件数
-		activated: guardResult.activated,
+		activated: GUARD_RESULT.activated,
 		// 前面化したウィンドウ。無ければ未設定
-		window: guardResult.activatedWindow
+		window: GUARD_RESULT.activatedWindow
 	});
 
-	return { action: 'activated', guardResult };
+	return { action: 'activated', guardResult: GUARD_RESULT };
 }
 
 /**
@@ -409,35 +410,35 @@ async function activateOutlookClassicWindow(scriptPath: string, sourcePath: stri
  * @param {string} targetPath 起動対象パス
  * @returns {Promise<OutlookClassicPrelaunchResult>} 起動前処理結果
  */
-async function terminateOutlookClassicResidualProcess(scriptPath: string, sourcePath: string, targetPath: string): Promise<OutlookClassicPrelaunchResult> {
+async function TerminateOutlookClassicResidualProcess(scriptPath: string, sourcePath: string, targetPath: string): Promise<OutlookClassicPrelaunchResult> {
 	// 終了処理の結果。途中でウィンドウが出たら前面化へ切り替える
-	const guardResult = await runOutlookClassicGuard(scriptPath, 'terminate');
+	const GUARD_RESULT = await RunOutlookClassicGuard(scriptPath, 'terminate');
 
 	// 終了前に可視ウィンドウが現れた
-	if (guardResult.windows.length > 0) {
-		logger.info('Outlook classic window appeared before termination', {
+	if (GUARD_RESULT.windows.length > 0) {
+		LOGGER.Info('Outlook classic window appeared before termination', {
 			// ランチャーに登録されたパス
 			path: sourcePath,
 			// 解決した起動対象
 			target: targetPath,
 			// 残っている PID
-			processIds: guardResult.processIds
+			processIds: GUARD_RESULT.processIds
 		});
-		return activateOutlookClassicWindow(scriptPath, sourcePath, targetPath);
+		return ActivateOutlookClassicWindow(scriptPath, sourcePath, targetPath);
 	}
 
 	// 終了エラーがある、またはプロセスが残っている。どちらかで失敗とする
-	if (guardResult.errors.length > 0 || guardResult.remainingProcessIds.length > 0) {
-		throw new Error(['Outlook の残留プロセスを終了できませんでした。', guardResult.remainingProcessIds.length > 0 ? `残存 PID: ${guardResult.remainingProcessIds.join(', ')}` : '', guardResult.errors.join('\n')].filter(Boolean).join('\n'));
+	if (GUARD_RESULT.errors.length > 0 || GUARD_RESULT.remainingProcessIds.length > 0) {
+		throw new Error(['Outlook の残留プロセスを終了できませんでした。', GUARD_RESULT.remainingProcessIds.length > 0 ? `残存 PID: ${GUARD_RESULT.remainingProcessIds.join(', ')}` : '', GUARD_RESULT.errors.join('\n')].filter(Boolean).join('\n'));
 	}
 
-	logger.info('Outlook classic residual process terminated', {
+	LOGGER.Info('Outlook classic residual process terminated', {
 		// ランチャーに登録されたパス
 		path: sourcePath,
 		// 解決した起動対象
 		target: targetPath,
 		// 終了できた PID
-		terminatedProcessIds: guardResult.terminatedProcessIds
+		terminatedProcessIds: GUARD_RESULT.terminatedProcessIds
 	});
 
 	return { action: 'continue' };
@@ -450,27 +451,27 @@ async function terminateOutlookClassicResidualProcess(scriptPath: string, source
  * @param {string} targetPath 起動対象パス
  * @returns {Promise<OutlookClassicPrelaunchResult>} 起動前処理結果
  */
-async function handleOutlookClassicBeforeLaunch(win: BrowserWindow, sourcePath: string, targetPath: string): Promise<OutlookClassicPrelaunchResult> {
+async function HandleOutlookClassicBeforeLaunch(win: BrowserWindow, sourcePath: string, targetPath: string): Promise<OutlookClassicPrelaunchResult> {
 	// ----------------------------------------------
 	// Outlook classic 以外は起動を続ける
 	// ----------------------------------------------
 	// Windows 以外、または Outlook classic の実行ファイルでない
-	if (process.platform !== 'win32' || !isOutlookClassicExecutable(targetPath)) {
+	if (process.platform !== 'win32' || !IsOutlookClassicExecutable(targetPath)) {
 		return { action: 'continue' };
 	}
 
 	// guard スクリプトの絶対パス
-	const scriptPath = getOutlookClassicGuardScriptPath();
+	const SCRIPT_PATH = GetOutlookClassicGuardScriptPath();
 
 	// スクリプトが配置されていない
-	if (!pathExists(scriptPath)) {
-		logger.warn('Outlook classic guard script not found', {
+	if (!PathExists(SCRIPT_PATH)) {
+		LOGGER.Warn('Outlook classic guard script not found', {
 			// ランチャーに登録されたパス
 			path: sourcePath,
 			// 解決した起動対象
 			target: targetPath,
 			// 見つからなかったスクリプト
-			scriptPath
+			scriptPath: SCRIPT_PATH
 		});
 		return { action: 'continue' };
 	}
@@ -479,18 +480,18 @@ async function handleOutlookClassicBeforeLaunch(win: BrowserWindow, sourcePath: 
 	let guardResult: OutlookClassicGuardResult;
 
 	try {
-		guardResult = await runOutlookClassicGuard(scriptPath, 'inspect');
+		guardResult = await RunOutlookClassicGuard(SCRIPT_PATH, 'inspect');
 	} catch (error) {
 		// ログへ出す失敗理由。Error 以外は文字列化する
-		const message = error instanceof Error ? error.message : String(error);
+		const MESSAGE = error instanceof Error ? error.message : String(error);
 
-		logger.warn('Outlook classic guard failed', {
+		LOGGER.Warn('Outlook classic guard failed', {
 			// ランチャーに登録されたパス
 			path: sourcePath,
 			// 解決した起動対象
 			target: targetPath,
 			// 検査失敗の理由
-			error: message
+			error: MESSAGE
 		});
 		return { action: 'continue' };
 	}
@@ -499,21 +500,21 @@ async function handleOutlookClassicBeforeLaunch(win: BrowserWindow, sourcePath: 
 	// 前面化するか、残留プロセスを確認する
 	// ----------------------------------------------
 	// 検査結果から選ぶ次の動作
-	const action = getOutlookClassicLaunchAction(guardResult);
+	const ACTION = GetOutlookClassicLaunchAction(guardResult);
 
 	// 既存ウィンドウを前面化する
-	if (action === 'activate') {
-		return activateOutlookClassicWindow(scriptPath, sourcePath, targetPath);
+	if (ACTION === 'activate') {
+		return ActivateOutlookClassicWindow(SCRIPT_PATH, sourcePath, targetPath);
 	}
 
 	// 残留プロセスの終了確認が必要である
-	if (action === 'confirm-restart') {
+	if (ACTION === 'confirm-restart') {
 		// ユーザーが終了して再起動を選んだか。キャンセルは false
-		const confirmed = await confirmTerminateOutlookClassic(win, guardResult);
+		const CONFIRMED = await ConfirmTerminateOutlookClassic(win, guardResult);
 
 		// ユーザーがキャンセルした
-		if (!confirmed) {
-			logger.info('Outlook classic residual restart cancelled', {
+		if (!CONFIRMED) {
+			LOGGER.Info('Outlook classic residual restart cancelled', {
 				// ランチャーに登録されたパス
 				path: sourcePath,
 				// 解決した起動対象
@@ -524,7 +525,7 @@ async function handleOutlookClassicBeforeLaunch(win: BrowserWindow, sourcePath: 
 			return { action: 'cancelled', guardResult };
 		}
 
-		return terminateOutlookClassicResidualProcess(scriptPath, sourcePath, targetPath);
+		return TerminateOutlookClassicResidualProcess(SCRIPT_PATH, sourcePath, targetPath);
 	}
 
 	return { action: 'continue' };
@@ -536,11 +537,11 @@ async function handleOutlookClassicBeforeLaunch(win: BrowserWindow, sourcePath: 
  * @param {string} name アプリ名
  * @returns {string} 整形後タイトル
  */
-function sanitizeConsoleTitle(name: string): string {
+function SanitizeConsoleTitle(name: string): string {
 	// クォート、パーセント、改行を空白にしたタイトル。空なら App
-	const cleaned = (name || '').replace(/["%\r\n]/g, ' ').trim();
+	const CLEANED = (name || '').replace(/["%\r\n]/g, ' ').trim();
 
-	return cleaned || 'App';
+	return CLEANED || 'App';
 }
 
 /**
@@ -550,29 +551,29 @@ function sanitizeConsoleTitle(name: string): string {
  * @param {string} args 引数（.lnk 由来の場合は既にクォート済み）
  * @returns {string} コマンドライン文字列
  */
-function buildConsoleInvocation(targetPath: string, args: string): string {
+function BuildConsoleInvocation(targetPath: string, args: string): string {
 	// 起動対象の拡張子。小文字
-	const ext       = path.extname(targetPath).toLowerCase();
+	const EXT        = PATH.extname(targetPath).toLowerCase();
 	// 引数があるときだけ先頭に空白を付けた続き。無ければ空
-	const argSuffix = args ? ` ${args}` : '';
+	const ARG_SUFFIX = args ? ` ${args}` : '';
 
 	// バッチである
-	if (ext === '.bat' || ext === '.cmd') {
-		return `cmd.exe /c "${targetPath}"${argSuffix}`;
+	if (EXT === '.bat' || EXT === '.cmd') {
+		return `cmd.exe /c "${targetPath}"${ARG_SUFFIX}`;
 	}
 
 	// PowerShell スクリプトである
-	if (ext === '.ps1') {
-		return `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${targetPath}"${argSuffix}`;
+	if (EXT === '.ps1') {
+		return `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${targetPath}"${ARG_SUFFIX}`;
 	}
 
 	// スクリプトホストで開く拡張子である
-	if (ext === '.vbs' || ext === '.js') {
-		return `wscript.exe "${targetPath}"${argSuffix}`;
+	if (EXT === '.vbs' || EXT === '.js') {
+		return `wscript.exe "${targetPath}"${ARG_SUFFIX}`;
 	}
 
 	// 既にインタプリタ（cmd.exe 等）の場合はそのまま実行する
-	return `"${targetPath}"${argSuffix}`;
+	return `"${targetPath}"${ARG_SUFFIX}`;
 }
 
 /**
@@ -581,39 +582,39 @@ function buildConsoleInvocation(targetPath: string, args: string): string {
  * @param {string} args 引数
  * @returns {{ filePath: string; argumentLine: string }} 起動情報
  */
-function buildElevatedInvocation(targetPath: string, args: string): { filePath: string; argumentLine: string } {
+function BuildElevatedInvocation(targetPath: string, args: string): { filePath: string; argumentLine: string } {
 	// 起動対象の拡張子。小文字
-	const ext       = path.extname(targetPath).toLowerCase();
+	const EXT        = PATH.extname(targetPath).toLowerCase();
 	// 引数があるときだけ先頭に空白を付けた続き。無ければ空
-	const argSuffix = args ? ` ${args}` : '';
+	const ARG_SUFFIX = args ? ` ${args}` : '';
 
 	// バッチは cmd 経由で昇格する
-	if (ext === '.bat' || ext === '.cmd') {
+	if (EXT === '.bat' || EXT === '.cmd') {
 		return {
 			// 昇格する実行ファイル
 			filePath: 'cmd.exe',
 			// /d /c のうしろに付けるバッチと引数
-			argumentLine: `/d /c ${quoteWindowsArgument(targetPath)}${argSuffix}`
+			argumentLine: `/d /c ${QuoteWindowsArgument(targetPath)}${ARG_SUFFIX}`
 		};
 	}
 
 	// PowerShell スクリプトは powershell 経由で昇格する
-	if (ext === '.ps1') {
+	if (EXT === '.ps1') {
 		return {
 			// 昇格する実行ファイル
 			filePath: 'powershell.exe',
 			// プロファイルなしでスクリプトを開く引数
-			argumentLine: ['-NoProfile', '-ExecutionPolicy Bypass', `-File ${quoteWindowsArgument(targetPath)}${argSuffix}`].join(' ')
+			argumentLine: ['-NoProfile', '-ExecutionPolicy Bypass', `-File ${QuoteWindowsArgument(targetPath)}${ARG_SUFFIX}`].join(' ')
 		};
 	}
 
 	// スクリプトホストで開く拡張子である
-	if (ext === '.vbs' || ext === '.js') {
+	if (EXT === '.vbs' || EXT === '.js') {
 		return {
 			// 昇格する実行ファイル
 			filePath: 'wscript.exe',
 			// スクリプトパスと引数
-			argumentLine: `${quoteWindowsArgument(targetPath)}${argSuffix}`
+			argumentLine: `${QuoteWindowsArgument(targetPath)}${ARG_SUFFIX}`
 		};
 	}
 
@@ -635,19 +636,19 @@ function buildElevatedInvocation(targetPath: string, args: string): { filePath: 
  * @param {string} cwd 作業ディレクトリ
  * @returns {Promise<void>}
  */
-async function launchConsoleWithTitle(title: string, targetPath: string, args: string, cwd: string): Promise<void> {
+async function LaunchConsoleWithTitle(title: string, targetPath: string, args: string, cwd: string): Promise<void> {
 	// cmd のタイトルに使える文字列。空なら App
-	const safeTitle   = sanitizeConsoleTitle(title);
+	const SAFE_TITLE   = SanitizeConsoleTitle(title);
 	// 作業ディレクトリがあるときだけ付ける /d。無ければ空
-	const dirPart     = cwd ? ` /d "${cwd.replace(/\\+$/, '')}"` : '';
+	const DIR_PART     = cwd ? ` /d "${cwd.replace(/\\+$/, '')}"` : '';
 	// start のうしろに続けるインタプリタと引数
-	const invocation  = buildConsoleInvocation(targetPath, args);
+	const INVOCATION   = BuildConsoleInvocation(targetPath, args);
 	// 外側 cmd に渡す 1 引数。start まで含めたコマンドライン
-	const commandLine = `/d /c start "${safeTitle}"${dirPart} ${invocation}`;
+	const COMMAND_LINE = `/d /c start "${SAFE_TITLE}"${DIR_PART} ${INVOCATION}`;
 
 	// 外側 cmd は start を呼んで即終了するだけなので非表示にする
 	// start は新規コンソール（CREATE_NEW_CONSOLE）を生成するため、子ウィンドウは表示される
-	await spawnDetached('cmd.exe', [commandLine], cwd, true, true);
+	await SpawnDetached('cmd.exe', [COMMAND_LINE], cwd, true, true);
 }
 
 /**
@@ -658,34 +659,34 @@ async function launchConsoleWithTitle(title: string, targetPath: string, args: s
  * @param {string} [title] コンソール系の場合に設定するウィンドウタイトル
  * @returns {Promise<void>}
  */
-async function launchResolvedTargetAsAdmin(targetPath: string, args: string, workingDir: string, title?: string): Promise<void> {
+async function LaunchResolvedTargetAsAdmin(targetPath: string, args: string, workingDir: string, title?: string): Promise<void> {
 	// Windows 以外では管理者起動を使えない
 	if (process.platform !== 'win32') {
 		throw new Error('管理者として実行は Windows でのみ利用できます。');
 	}
 
 	// 作業ディレクトリ。未指定なら実行ファイルのフォルダ
-	const cwd = workingDir || path.dirname(targetPath);
+	const CWD = workingDir || PATH.dirname(targetPath);
 
 	// タイトルがあり、かつコンソール系の起動である
-	if (title && isConsoleScriptTarget(targetPath)) {
+	if (title && IsConsoleScriptTarget(targetPath)) {
 		// cmd のタイトルに使える文字列。空なら App
-		const safeTitle   = sanitizeConsoleTitle(title);
+		const SAFE_TITLE         = SanitizeConsoleTitle(title);
 		// 作業ディレクトリがあるときだけ付ける /d。無ければ空
-		const dirPart     = cwd ? ` /d "${cwd.replace(/\\+$/, '')}"` : '';
+		const DIR_PART           = CWD ? ` /d "${CWD.replace(/\\+$/, '')}"` : '';
 		// start のうしろに続けるインタプリタと引数
-		const invocation  = buildConsoleInvocation(targetPath, args);
+		const CONSOLE_INVOCATION = BuildConsoleInvocation(targetPath, args);
 		// 外側 cmd に渡す 1 引数。start まで含めたコマンドライン
-		const commandLine = `/d /c start "${safeTitle}"${dirPart} ${invocation}`;
+		const COMMAND_LINE       = `/d /c start "${SAFE_TITLE}"${DIR_PART} ${CONSOLE_INVOCATION}`;
 
-		await startProcessElevated('cmd.exe', commandLine, cwd);
+		await StartProcessElevated('cmd.exe', COMMAND_LINE, CWD);
 		return;
 	}
 
 	// 拡張子に応じた昇格コマンド。スクリプト以外は対象そのもの
-	const invocation = buildElevatedInvocation(targetPath, args);
+	const INVOCATION = BuildElevatedInvocation(targetPath, args);
 
-	await startProcessElevated(invocation.filePath, invocation.argumentLine, cwd);
+	await StartProcessElevated(INVOCATION.filePath, INVOCATION.argumentLine, CWD);
 }
 
 /**
@@ -697,22 +698,22 @@ async function launchResolvedTargetAsAdmin(targetPath: string, args: string, wor
  * @param {boolean} [runAsAdmin=false] 管理者権限で起動するか
  * @returns {Promise<'runas' | 'direct' | 'shellexecute'>} 実際の起動方式
  */
-async function launchResolvedTarget(targetPath: string, args: string, workingDir: string, title?: string, runAsAdmin = false): Promise<'runas' | 'direct' | 'shellexecute'> {
+async function LaunchResolvedTarget(targetPath: string, args: string, workingDir: string, title?: string, runAsAdmin = false): Promise<'runas' | 'direct' | 'shellexecute'> {
 	// ----------------------------------------------
 	// 管理者起動とコンソール起動
 	// ----------------------------------------------
 	// 作業ディレクトリ。未指定なら実行ファイルのフォルダ
-	const cwd = workingDir || path.dirname(targetPath);
+	const CWD = workingDir || PATH.dirname(targetPath);
 
 	// 管理者権限での起動である
 	if (runAsAdmin) {
-		await launchResolvedTargetAsAdmin(targetPath, args, workingDir, title);
+		await LaunchResolvedTargetAsAdmin(targetPath, args, workingDir, title);
 		return 'runas';
 	}
 
 	// コンソール（黒い画面）を伴う起動は、識別しやすいようアプリ名をタイトルに表示する
-	if (title && isConsoleScriptTarget(targetPath)) {
-		await launchConsoleWithTitle(title, targetPath, args, cwd);
+	if (title && IsConsoleScriptTarget(targetPath)) {
+		await LaunchConsoleWithTitle(title, targetPath, args, CWD);
 		return 'direct';
 	}
 
@@ -720,31 +721,31 @@ async function launchResolvedTarget(targetPath: string, args: string, workingDir
 	// 拡張子ごとの直接起動
 	// ----------------------------------------------
 	// 空白区切りの引数。空文字なら空配列
-	const argList = parseWindowsArgs(args);
+	const ARG_LIST = ParseWindowsArgs(args);
 	// 起動対象の拡張子。小文字
-	const ext     = path.extname(targetPath).toLowerCase();
+	const EXT      = PATH.extname(targetPath).toLowerCase();
 
 	// バッチである
-	if (ext === '.bat' || ext === '.cmd') {
-		await spawnDetached('cmd.exe', ['/d', '/c', targetPath, ...argList], cwd);
+	if (EXT === '.bat' || EXT === '.cmd') {
+		await SpawnDetached('cmd.exe', ['/d', '/c', targetPath, ...ARG_LIST], CWD);
 		return 'direct';
 	}
 
 	// PowerShell スクリプトである
-	if (ext === '.ps1') {
-		await spawnDetached('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', targetPath, ...argList], cwd);
+	if (EXT === '.ps1') {
+		await SpawnDetached('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', targetPath, ...ARG_LIST], CWD);
 		return 'direct';
 	}
 
 	// Edge など、ShellExecute を使わない GUI である
-	if (shouldLaunchGuiDirectly(targetPath)) {
-		await spawnDetached(targetPath, argList, cwd);
+	if (ShouldLaunchGuiDirectly(targetPath)) {
+		await SpawnDetached(targetPath, ARG_LIST, CWD);
 		return 'direct';
 	}
 
 	// GUI の .exe 等は ShellExecute で起動する（CreateProcess 直起動だと
 	// 未保存確認などのモーダルが前面に出ない／閉じられない症状が出ることがある）
-	await launchExecutableViaShell(targetPath, args, cwd);
+	await LaunchExecutableViaShell(targetPath, args, CWD);
 	return 'shellexecute';
 }
 
@@ -756,27 +757,27 @@ async function launchResolvedTarget(targetPath: string, args: string, workingDir
  * @param {string} lnkPath ショートカットパス
  * @returns {Promise<void>}
  */
-async function launchShortcut(lnkPath: string): Promise<void> {
+async function LaunchShortcut(lnkPath: string): Promise<void> {
 	// Windows では VBS から ShellExecute する
 	if (process.platform === 'win32') {
 		// launch-shortcut.vbs の絶対パス
-		const scriptPath = getLaunchShortcutScriptPath();
+		const SCRIPT_PATH = GetLaunchShortcutScriptPath();
 
 		// 起動スクリプトが配置されていない
-		if (!pathExists(scriptPath)) {
-			throw new Error(`Shortcut launcher script not found: ${scriptPath}`);
+		if (!PathExists(SCRIPT_PATH)) {
+			throw new Error(`Shortcut launcher script not found: ${SCRIPT_PATH}`);
 		}
 
-		await spawnDetached('wscript.exe', ['//B', '//Nologo', scriptPath, lnkPath], undefined, true);
+		await SpawnDetached('wscript.exe', ['//B', '//Nologo', SCRIPT_PATH, lnkPath], undefined, true);
 		return;
 	}
 
 	// shell.openPath の失敗理由。空なら成功
-	const openResult = await shell.openPath(lnkPath);
+	const OPEN_RESULT = await shell.openPath(lnkPath);
 
 	// 失敗理由が返っている
-	if (openResult) {
-		throw new Error(openResult);
+	if (OPEN_RESULT) {
+		throw new Error(OPEN_RESULT);
 	}
 }
 
@@ -790,22 +791,22 @@ async function launchShortcut(lnkPath: string): Promise<void> {
  * @param {string} cwd 作業ディレクトリ
  * @returns {Promise<void>}
  */
-async function launchExecutableViaShell(targetPath: string, args: string, cwd: string): Promise<void> {
+async function LaunchExecutableViaShell(targetPath: string, args: string, cwd: string): Promise<void> {
 	// Windows 以外はプロセスを直接起動する
 	if (process.platform !== 'win32') {
-		await spawnDetached(targetPath, parseWindowsArgs(args), cwd);
+		await SpawnDetached(targetPath, ParseWindowsArgs(args), cwd);
 		return;
 	}
 
 	// launch-exe.vbs の絶対パス
-	const scriptPath = getLaunchExeScriptPath();
+	const SCRIPT_PATH = GetLaunchExeScriptPath();
 
 	// 起動スクリプトが配置されていない
-	if (!pathExists(scriptPath)) {
-		throw new Error(`Executable launcher script not found: ${scriptPath}`);
+	if (!PathExists(SCRIPT_PATH)) {
+		throw new Error(`Executable launcher script not found: ${SCRIPT_PATH}`);
 	}
 
-	await spawnAndWait('wscript.exe', ['//B', '//Nologo', scriptPath, targetPath, args || '', cwd || ''], undefined, true);
+	await SpawnAndWait('wscript.exe', ['//B', '//Nologo', SCRIPT_PATH, targetPath, args || '', cwd || ''], undefined, true);
 }
 
 /**
@@ -819,15 +820,15 @@ async function launchExecutableViaShell(targetPath: string, args: string, cwd: s
  * @param {boolean} [runAsAdmin=false] 管理者権限で起動するか
  * @returns {Promise<LaunchResult>} 起動結果
  */
-export async function launchApp(win: BrowserWindow, appPath: string, args: string, workingDir: string, launchBehavior: 'stay' | 'minimize' | 'close', appName = '', runAsAdmin = false): Promise<LaunchResult> {
+export async function LaunchApp(win: BrowserWindow, appPath: string, args: string, workingDir: string, launchBehavior: 'stay' | 'minimize' | 'close', appName = '', runAsAdmin = false): Promise<LaunchResult> {
 	// ----------------------------------------------
 	// パスを検証する
 	// ----------------------------------------------
 	// クォートと環境変数を展開した実行パス。空なら未指定
-	const normalizedPath = normalizeExecutablePath(appPath);
+	const NORMALIZED_PATH = NormalizeExecutablePath(appPath);
 
 	// exe / lnk 以外である
-	if (!isValidExecutablePath(normalizedPath)) {
+	if (!IsValidExecutablePath(NORMALIZED_PATH)) {
 		return {
 			// 呼び出し側は失敗として扱う
 			success: false,
@@ -837,12 +838,12 @@ export async function launchApp(win: BrowserWindow, appPath: string, args: strin
 	}
 
 	// 展開後のパスがディスク上に無い
-	if (!pathExists(normalizedPath)) {
+	if (!PathExists(NORMALIZED_PATH)) {
 		return {
 			// 呼び出し側は失敗として扱う
 			success: false,
 			// 見つからなかったパス
-			error: `Path not found: ${normalizedPath}`
+			error: `Path not found: ${NORMALIZED_PATH}`
 		};
 	}
 
@@ -851,13 +852,13 @@ export async function launchApp(win: BrowserWindow, appPath: string, args: strin
 		// ショートカットと直接起動を分ける
 		// ----------------------------------------------
 		// 起動対象の拡張子。小文字
-		const ext                  = path.extname(normalizedPath).toLowerCase();
+		const EXT                  = PATH.extname(NORMALIZED_PATH).toLowerCase();
 		// 処理開始時刻。ミリ秒
-		const startedAt            = Date.now();
+		const STARTED_AT           = Date.now();
 		// ショートカット読込にかかった時間。未読込は 0
 		let readMs                 = 0;
 		// 実際に起動したパス。未解決時は登録パスのまま
-		let targetPath             = normalizedPath;
+		let targetPath             = NORMALIZED_PATH;
 		// 記録する起動方式。管理者指定が無い初期値は direct
 		let launchedVia: LaunchVia = 'direct';
 
@@ -867,69 +868,69 @@ export async function launchApp(win: BrowserWindow, appPath: string, args: strin
 		}
 
 		// ショートカットである
-		if (ext === '.lnk') {
+		if (EXT === '.lnk') {
 			// .lnk のターゲットを読み取り、ターゲットを直接起動する
 			// .lnk 自体を ShellExecute するとシェルのリンク解決（分散リンク追跡）が走り、
 			// 環境によっては初回に数十秒ハング＆システム全体が固まる。直接起動でこれを回避する
-			const readStart = Date.now();
+			const READ_START = Date.now();
 			// 読んだショートカット。ターゲットが無いときは null 相当
-			const shortcut  = await readShortcut(normalizedPath);
+			const SHORTCUT   = await ReadShortcut(NORMALIZED_PATH);
 
-			readMs = Date.now() - readStart;
+			readMs = Date.now() - READ_START;
 
 			// 起動先のターゲットを解決できた
-			if (shortcut?.target) {
-				targetPath = shortcut.target;
+			if (SHORTCUT?.target) {
+				targetPath = SHORTCUT.target;
 
 				// Outlook classic の前面化または残留確認の結果
-				const prelaunchResult = await handleOutlookClassicBeforeLaunch(win, normalizedPath, shortcut.target);
+				const PRELAUNCH_RESULT = await HandleOutlookClassicBeforeLaunch(win, NORMALIZED_PATH, SHORTCUT.target);
 
 				// ユーザーが残留プロセスの終了をキャンセルした
-				if (prelaunchResult.action === 'cancelled') {
+				if (PRELAUNCH_RESULT.action === 'cancelled') {
 					return { success: true };
 				}
 
 				// 既存ウィンドウを前面化した
-				if (prelaunchResult.action === 'activated') {
+				if (PRELAUNCH_RESULT.action === 'activated') {
 					launchedVia = 'foreground';
 				} else {
-					launchedVia = await launchResolvedTarget(shortcut.target, args || shortcut.args, workingDir || shortcut.cwd, appName, runAsAdmin);
+					launchedVia = await LaunchResolvedTarget(SHORTCUT.target, args || SHORTCUT.args, workingDir || SHORTCUT.cwd, appName, runAsAdmin);
 				}
 			} else {
 				// ターゲットを解決できない（UWP/PIDL 形式等）場合のみ ShellExecute にフォールバックする
 				if (runAsAdmin) {
 					launchedVia = 'shortcut-runas';
-					await launchResolvedTarget(normalizedPath, args, workingDir, appName, true);
+					await LaunchResolvedTarget(NORMALIZED_PATH, args, workingDir, appName, true);
 				} else {
 					launchedVia = 'shellexecute';
-					await launchShortcut(normalizedPath);
+					await LaunchShortcut(NORMALIZED_PATH);
 				}
 			}
 		} else {
 			// Outlook classic の前面化または残留確認の結果
-			const prelaunchResult = await handleOutlookClassicBeforeLaunch(win, normalizedPath, normalizedPath);
+			const PRELAUNCH_RESULT = await HandleOutlookClassicBeforeLaunch(win, NORMALIZED_PATH, NORMALIZED_PATH);
 
 			// ユーザーが残留プロセスの終了をキャンセルした
-			if (prelaunchResult.action === 'cancelled') {
+			if (PRELAUNCH_RESULT.action === 'cancelled') {
 				return { success: true };
 			}
 
 			// 既存ウィンドウを前面化した
-			if (prelaunchResult.action === 'activated') {
+			if (PRELAUNCH_RESULT.action === 'activated') {
 				launchedVia = 'foreground';
 			} else {
-				launchedVia = await launchResolvedTarget(normalizedPath, args, workingDir, appName, runAsAdmin);
+				launchedVia = await LaunchResolvedTarget(NORMALIZED_PATH, args, workingDir, appName, runAsAdmin);
 			}
 		}
 
 		// ----------------------------------------------
 		// 起動後の挙動と結果
 		// ----------------------------------------------
-		applyLaunchBehavior(win, launchBehavior);
+		ApplyLaunchBehavior(win, launchBehavior);
 
-		logger.info('App launched', {
+		LOGGER.Info('App launched', {
 			// ランチャーに登録されたパス
-			path: normalizedPath,
+			path: NORMALIZED_PATH,
 			// 実際に起動したパス
 			target: targetPath,
 			// 使った起動方式
@@ -939,20 +940,20 @@ export async function launchApp(win: BrowserWindow, appPath: string, args: strin
 			// ショートカット読込の所要時間。単位はミリ秒。未読込は 0
 			readMs,
 			// 検証から起動完了までの所要時間。単位はミリ秒
-			totalMs: Date.now() - startedAt
+			totalMs: Date.now() - STARTED_AT
 		});
 		return { success: true };
 	} catch (error) {
 		// ログと戻り値に載せる失敗理由。Error 以外は文字列化する
-		const message = error instanceof Error ? error.message : String(error);
+		const MESSAGE = error instanceof Error ? error.message : String(error);
 
-		logger.error('App launch failed', { path: appPath, error: message });
+		LOGGER.Error('App launch failed', { path: appPath, error: MESSAGE });
 
 		return {
 			// 呼び出し側は失敗として扱う
 			success: false,
 			// 起動処理が投げた理由
-			error: message
+			error: MESSAGE
 		};
 	}
 }

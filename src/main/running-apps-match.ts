@@ -3,7 +3,7 @@
  * プロセスの列挙は行わず、渡された一覧を読むだけにする
  * @file
  */
-import path from 'node:path';
+import PATH from 'node:path';
 import type { TaskbarAppProcess } from './types';
 
 /** 起動中プロセスと突き合わせる、解決済みの登録アプリ */
@@ -34,13 +34,13 @@ const SCRIPT_HOST_NAMES = new Set(['cmd.exe', 'conhost.exe', 'cscript.exe', 'msh
  * @param {string} value 実行パス
  * @returns {string} 正規化済みパス
  */
-export function normalizePathForMatch(value: string): string {
+export function NormalizePathForMatch(value: string): string {
 	// 値が空、または文字列でない
 	if (!value || typeof value !== 'string') {
 		return '';
 	}
 
-	return path.win32.normalize(value.trim().replace(/^"|"$/g, '')).toLowerCase();
+	return PATH.win32.normalize(value.trim().replace(/^"|"$/g, '')).toLowerCase();
 }
 
 /**
@@ -49,13 +49,13 @@ export function normalizePathForMatch(value: string): string {
  * @param {string} localAppData LOCALAPPDATA
  * @returns {boolean} Aliasパスならtrue
  */
-export function isWindowsAppAliasPath(value: string, localAppData: string): boolean {
+export function IsWindowsAppAliasPath(value: string, localAppData: string): boolean {
 	// 比較用に正規化した登録パス。空なら Alias ではない
-	const normalized = normalizePathForMatch(value);
+	const NORMALIZED = NormalizePathForMatch(value);
 	// WindowsApps 直下。LOCALAPPDATA が空なら空
-	const aliasRoot  = normalizePathForMatch(path.win32.join(localAppData, 'Microsoft', 'WindowsApps'));
+	const ALIAS_ROOT = NormalizePathForMatch(PATH.win32.join(localAppData, 'Microsoft', 'WindowsApps'));
 
-	return Boolean(aliasRoot) && (normalized === aliasRoot || normalized.startsWith(`${aliasRoot}\\`));
+	return Boolean(ALIAS_ROOT) && (NORMALIZED === ALIAS_ROOT || NORMALIZED.startsWith(`${ALIAS_ROOT}\\`));
 }
 
 /**
@@ -63,8 +63,8 @@ export function isWindowsAppAliasPath(value: string, localAppData: string): bool
  * @param {string} executablePath 実行パス
  * @returns {boolean} 対象外ならtrue
  */
-export function isExcludedScriptHost(executablePath: string): boolean {
-	return SCRIPT_HOST_NAMES.has(path.win32.basename(executablePath).toLowerCase());
+export function IsExcludedScriptHost(executablePath: string): boolean {
+	return SCRIPT_HOST_NAMES.has(PATH.win32.basename(executablePath).toLowerCase());
 }
 
 /**
@@ -74,11 +74,11 @@ export function isExcludedScriptHost(executablePath: string): boolean {
  * @param {string} commandLine 引数またはコマンドライン
  * @returns {string} プロファイルディレクトリ。小文字。指定が無ければ空
  */
-export function getProfileDirectory(commandLine: string): string {
+export function GetProfileDirectory(commandLine: string): string {
 	// 最初に見つかったプロファイル指定。1 番目は引数全体のクォート、2 番目は値のクォート、3 番目はクォートなしの値。指定が無ければ null
-	const match = String(commandLine ?? '').match(/"--profile-directory=([^"]+)"|--profile-directory(?:=|\s+)(?:"([^"]+)"|([^\s"]+))/i);
+	const MATCH = String(commandLine ?? '').match(/"--profile-directory=([^"]+)"|--profile-directory(?:=|\s+)(?:"([^"]+)"|([^\s"]+))/i);
 
-	return (match?.[1] ?? match?.[2] ?? match?.[3] ?? '').trim().toLowerCase();
+	return (MATCH?.[1] ?? MATCH?.[2] ?? MATCH?.[3] ?? '').trim().toLowerCase();
 }
 
 /**
@@ -86,7 +86,7 @@ export function getProfileDirectory(commandLine: string): string {
  * @param {string} value 文字列
  * @returns {string} 正規化済み文字列
  */
-function normalizeIdentity(value: string): string {
+function NormalizeIdentity(value: string): string {
 	return String(value ?? '')
 		.normalize('NFKC')
 		.trim()
@@ -98,9 +98,9 @@ function normalizeIdentity(value: string): string {
  * @param {string} value コマンドライン
  * @returns {string[]} 引数
  */
-function parseBatchArguments(value: string): string[] {
+function ParseBatchArguments(value: string): string[] {
 	// 分割結果。空入力のときは空配列
-	const result: string[] = [];
+	const RESULT: string[] = [];
 	// 組み立て中の 1 引数。クォート中は空白も含む
 	let current            = '';
 	// ダブルクォートの内側なら true。初期は外側
@@ -108,19 +108,19 @@ function parseBatchArguments(value: string): string[] {
 	// 空クォートも含め、出力すべき内容があるか。未着手は false
 	let hasContent         = false;
 
-	for (const ch of value.trim()) {
+	for (const CH of value.trim()) {
 		// クォートの開始または終了である
-		if (ch === '"') {
+		if (CH === '"') {
 			inQuotes   = !inQuotes;
 			hasContent = true;
 			continue;
 		}
 
 		// クォートの外であり、かつ空白である。どちらか欠けると区切らない
-		if (!inQuotes && /\s/.test(ch)) {
+		if (!inQuotes && /\s/.test(CH)) {
 			// 空白の前に引数の中身がある
 			if (hasContent) {
-				result.push(current);
+				RESULT.push(current);
 				current    = '';
 				hasContent = false;
 			}
@@ -128,16 +128,16 @@ function parseBatchArguments(value: string): string[] {
 			continue;
 		}
 
-		current   += ch;
+		current   += CH;
 		hasContent = true;
 	}
 
 	// 末尾に未出力の引数がある
 	if (hasContent) {
-		result.push(current);
+		RESULT.push(current);
 	}
 
-	return result;
+	return RESULT;
 }
 
 /**
@@ -146,7 +146,7 @@ function parseBatchArguments(value: string): string[] {
  * @param {Map<string, string>} variables 変数
  * @returns {string} 展開後文字列
  */
-function expandBatchVariables(value: string, variables: Map<string, string>): string {
+function ExpandBatchVariables(value: string, variables: Map<string, string>): string {
 	return value.replace(/%([^%]+)%/g, (token, name: string) => {
 		return variables.get(name.toLowerCase()) ?? token;
 	});
@@ -157,18 +157,18 @@ function expandBatchVariables(value: string, variables: Map<string, string>): st
  * @param {string[]} args start 以降の引数
  * @returns {string} exe パス
  */
-function getStartCommandExecutable(args: string[]): string {
+function GetStartCommandExecutable(args: string[]): string {
 	// start のオプションを読み飛ばす位置。先頭は 0
 	let index = 0;
 
 	while (args[index]?.startsWith('/')) {
 		// 小文字にしたスイッチ。/d のときだけ次も消費する
-		const option = args[index].toLowerCase();
+		const OPTION = args[index].toLowerCase();
 
 		index += 1;
 
 		// 作業ディレクトリ指定であり、かつ次の引数が残っている
-		if (option === '/d' && index < args.length) {
+		if (OPTION === '/d' && index < args.length) {
 			index += 1;
 		}
 	}
@@ -179,11 +179,11 @@ function getStartCommandExecutable(args: string[]): string {
 	}
 
 	// タイトルの次にある起動対象。無ければ空
-	const candidate = args[index] ?? '';
+	const CANDIDATE = args[index] ?? '';
 
 	// 絶対パスであり、かつ拡張子が exe である
-	if (path.win32.isAbsolute(candidate) && path.win32.extname(candidate).toLowerCase() === '.exe') {
-		return candidate;
+	if (PATH.win32.isAbsolute(CANDIDATE) && PATH.win32.extname(CANDIDATE).toLowerCase() === '.exe') {
+		return CANDIDATE;
 	}
 
 	return '';
@@ -194,55 +194,55 @@ function getStartCommandExecutable(args: string[]): string {
  * @param {string} scriptContent batch 内容
  * @returns {string} 起動 exe パス
  */
-export function getBatchLaunchExecutable(scriptContent: string): string {
+export function GetBatchLaunchExecutable(scriptContent: string): string {
 	// set で集めた変数。キーは小文字。未定義の参照は元のトークンのまま
-	const variables = new Map<string, string>();
+	const VARIABLES = new Map<string, string>();
 	// 改行で分けた行。空スクリプトは空配列
-	const lines     = String(scriptContent ?? '').split(/\r?\n/);
+	const LINES     = String(scriptContent ?? '').split(/\r?\n/);
 
-	for (const rawLine of lines) {
+	for (const RAW_LINE of LINES) {
 		// 先頭の @ と空白を除いた行。空行は無視する
-		const line = rawLine.trim().replace(/^@+/, '').trim();
+		const LINE = RAW_LINE.trim().replace(/^@+/, '').trim();
 
 		// 空行、rem、または :: コメントである
-		if (!line || /^rem(?:\s|$)/i.test(line) || line.startsWith('::')) {
+		if (!LINE || /^rem(?:\s|$)/i.test(LINE) || LINE.startsWith('::')) {
 			continue;
 		}
 
 		// set 文の名前と値。マッチしなければ null
-		const setMatch = line.match(/^set\s+(?:"([^=]+)=(.*)"|([^=\s]+)=(.*))$/i);
+		const SET_MATCH = LINE.match(/^set\s+(?:"([^=]+)=(.*)"|([^=\s]+)=(.*))$/i);
 
 		// 変数代入である
-		if (setMatch) {
+		if (SET_MATCH) {
 			// 代入先。クォート有無でキャプチャ位置が変わる。空なら捨てる
-			const name  = (setMatch[1] ?? setMatch[3] ?? '').trim();
+			const NAME  = (SET_MATCH[1] ?? SET_MATCH[3] ?? '').trim();
 			// 代入値。まだ %VAR% を含むことがある
-			const value = (setMatch[2] ?? setMatch[4] ?? '').trim();
+			const VALUE = (SET_MATCH[2] ?? SET_MATCH[4] ?? '').trim();
 
 			// 変数名がある
-			if (name) {
-				variables.set(name.toLowerCase(), expandBatchVariables(value, variables));
+			if (NAME) {
+				VARIABLES.set(NAME.toLowerCase(), ExpandBatchVariables(VALUE, VARIABLES));
 			}
 
 			continue;
 		}
 
 		// 既知の変数を展開した行
-		const expanded = expandBatchVariables(line, variables);
+		const EXPANDED = ExpandBatchVariables(LINE, VARIABLES);
 		// 展開後の引数。空行なら空配列
-		const args     = parseBatchArguments(expanded);
+		const ARGS     = ParseBatchArguments(EXPANDED);
 
 		// start コマンドでない
-		if (args[0]?.toLowerCase() !== 'start') {
+		if (ARGS[0]?.toLowerCase() !== 'start') {
 			continue;
 		}
 
 		// start のうしろから取り出した exe。無ければ空
-		const executablePath = getStartCommandExecutable(args.slice(1));
+		const EXECUTABLE_PATH = GetStartCommandExecutable(ARGS.slice(1));
 
 		// exe の絶対パスを取り出せた
-		if (executablePath) {
-			return executablePath;
+		if (EXECUTABLE_PATH) {
+			return EXECUTABLE_PATH;
 		}
 	}
 
@@ -255,18 +255,18 @@ export function getBatchLaunchExecutable(scriptContent: string): string {
  * @param {string} actual ウィンドウタイトル
  * @returns {boolean} 一致時true
  */
-function matchesWindowTitle(expected: string, actual: string): boolean {
+function MatchesWindowTitle(expected: string, actual: string): boolean {
 	// 比較用の登録名。空なら一致させない
-	const expectedValue = normalizeIdentity(expected);
+	const EXPECTED_VALUE = NormalizeIdentity(expected);
 	// 比較用のウィンドウタイトル。空なら一致させない
-	const actualValue   = normalizeIdentity(actual);
+	const ACTUAL_VALUE   = NormalizeIdentity(actual);
 
 	// 登録名が空、またはタイトルが空である
-	if (!expectedValue || !actualValue) {
+	if (!EXPECTED_VALUE || !ACTUAL_VALUE) {
 		return false;
 	}
 
-	return actualValue === expectedValue || actualValue.endsWith(` - ${expectedValue}`) || actualValue.startsWith(`${expectedValue} - `);
+	return ACTUAL_VALUE === EXPECTED_VALUE || ACTUAL_VALUE.endsWith(` - ${EXPECTED_VALUE}`) || ACTUAL_VALUE.startsWith(`${EXPECTED_VALUE} - `);
 }
 
 /**
@@ -275,28 +275,28 @@ function matchesWindowTitle(expected: string, actual: string): boolean {
  * @param {TaskbarAppProcess} processInfo タスクバープロセス
  * @returns {boolean} 一致時true
  */
-function matchesProfileWindowTitle(app: ResolvedRegisteredApp, processInfo: TaskbarAppProcess): boolean {
+function MatchesProfileWindowTitle(app: ResolvedRegisteredApp, processInfo: TaskbarAppProcess): boolean {
 	// プロファイルディレクトリが無い、または表示名が空である
 	if (!app.profileDirectory || !app.profileNames?.length) {
 		return false;
 	}
 
 	// 実行ファイルのパスが違う
-	if (normalizePathForMatch(app.executablePath) !== normalizePathForMatch(processInfo.executablePath)) {
+	if (NormalizePathForMatch(app.executablePath) !== NormalizePathForMatch(processInfo.executablePath)) {
 		return false;
 	}
 
 	// ダッシュで分けたタイトル断片。空断片は除く
-	const titleSegments  = normalizeIdentity(processInfo.windowTitle)
+	const TITLE_SEGMENTS  = NormalizeIdentity(processInfo.windowTitle)
 		.split(/\s+[-\u2013\u2014]\s+/u)
 		.map((value) => value.trim())
 		.filter(Boolean);
 	// 比較用のプロファイル表示名。空名は除く
-	const profileNames   = new Set(app.profileNames.map(normalizeIdentity).filter(Boolean));
+	const PROFILE_NAMES   = new Set(app.profileNames.map(NormalizeIdentity).filter(Boolean));
 	// 末尾の一つ前。タイトルが 2 断片未満なら空
-	const profileSegment = titleSegments.length >= 2 ? titleSegments[titleSegments.length - 2] : '';
+	const PROFILE_SEGMENT = TITLE_SEGMENTS.length >= 2 ? TITLE_SEGMENTS[TITLE_SEGMENTS.length - 2] : '';
 
-	return Boolean(profileSegment) && profileNames.has(profileSegment);
+	return Boolean(PROFILE_SEGMENT) && PROFILE_NAMES.has(PROFILE_SEGMENT);
 }
 
 /**
@@ -306,18 +306,18 @@ function matchesProfileWindowTitle(app: ResolvedRegisteredApp, processInfo: Task
  * @param {TaskbarAppProcess} processInfo タスクバープロセス
  * @returns {boolean} 一致時true。プロファイル指定のある登録は常にfalse
  */
-function matchesExecutable(app: ResolvedRegisteredApp, processInfo: TaskbarAppProcess): boolean {
+function MatchesExecutable(app: ResolvedRegisteredApp, processInfo: TaskbarAppProcess): boolean {
 	// プロファイル指定がある。コマンドラインのプロファイルで判定すると、同じプロセスにある別プロファイルのウィンドウでも一致するため、ウィンドウの AUMID かタイトルに任せる
 	if (app.profileDirectory) {
 		return false;
 	}
 
 	// 比較用のプロセスパス。空なら一致しない
-	const processPath = normalizePathForMatch(processInfo.executablePath);
+	const PROCESS_PATH = NormalizePathForMatch(processInfo.executablePath);
 	// スクリプトホストを除いた登録パス。空なら比較対象が無い
-	const appPaths    = [app.executablePath].map(normalizePathForMatch).filter((value) => value && !isExcludedScriptHost(value));
+	const APP_PATHS    = [app.executablePath].map(NormalizePathForMatch).filter((value) => value && !IsExcludedScriptHost(value));
 
-	return appPaths.includes(processPath);
+	return APP_PATHS.includes(PROCESS_PATH);
 }
 
 /**
@@ -326,48 +326,48 @@ function matchesExecutable(app: ResolvedRegisteredApp, processInfo: TaskbarAppPr
  * @param {TaskbarAppProcess[]} processes タスクバー対象プロセス
  * @returns {string[]} 起動中アプリID
  */
-export function matchRunningAppIds(registeredApps: ResolvedRegisteredApp[], processes: TaskbarAppProcess[]): string[] {
+export function MatchRunningAppIds(registeredApps: ResolvedRegisteredApp[], processes: TaskbarAppProcess[]): string[] {
 	// 一致した登録アプリ ID。重複は Set が除く
-	const result = new Set<string>();
+	const RESULT = new Set<string>();
 
-	for (const app of registeredApps) {
-		for (const processInfo of processes) {
+	for (const APP of registeredApps) {
+		for (const PROCESS_INFO of processes) {
 			// AUMID があり、かつプロセス側と同じである
-			if (app.appUserModelId && normalizeIdentity(processInfo.appUserModelId) === normalizeIdentity(app.appUserModelId)) {
-				result.add(app.id);
+			if (APP.appUserModelId && NormalizeIdentity(PROCESS_INFO.appUserModelId) === NormalizeIdentity(APP.appUserModelId)) {
+				RESULT.add(APP.id);
 				break;
 			}
 
 			// プロファイル表示名がウィンドウタイトルと一致した
-			if (matchesProfileWindowTitle(app, processInfo)) {
-				result.add(app.id);
+			if (MatchesProfileWindowTitle(APP, PROCESS_INFO)) {
+				RESULT.add(APP.id);
 				break;
 			}
 
 			// タイトル指定があり、実行パスがあるか AUMID が無く、かつタイトルが一致する
-			if (app.windowTitle && (app.executablePath || !app.appUserModelId) && matchesWindowTitle(app.windowTitle, processInfo.windowTitle)) {
-				result.add(app.id);
+			if (APP.windowTitle && (APP.executablePath || !APP.appUserModelId) && MatchesWindowTitle(APP.windowTitle, PROCESS_INFO.windowTitle)) {
+				RESULT.add(APP.id);
 				break;
 			}
 
 			// プロファイル指定が無く、かつ実行パスが一致した
-			if (matchesExecutable(app, processInfo)) {
-				result.add(app.id);
+			if (MatchesExecutable(APP, PROCESS_INFO)) {
+				RESULT.add(APP.id);
 				break;
 			}
 
 			// 比較用の登録パス。空ならファイル名比較をしない
-			const normalized = normalizePathForMatch(app.executablePath);
+			const NORMALIZED = NormalizePathForMatch(APP.executablePath);
 
 			// エイリアスのファイル名比較が許され、プロファイルが無く、かつファイル名が同じである
-			if (app.allowAliasFileNameFallback && !app.profileDirectory && path.win32.basename(normalizePathForMatch(processInfo.executablePath)) === path.win32.basename(normalized)) {
-				result.add(app.id);
+			if (APP.allowAliasFileNameFallback && !APP.profileDirectory && PATH.win32.basename(NormalizePathForMatch(PROCESS_INFO.executablePath)) === PATH.win32.basename(NORMALIZED)) {
+				RESULT.add(APP.id);
 				break;
 			}
 		}
 	}
 
-	return [...result].sort();
+	return [...RESULT].sort();
 }
 
 /**
@@ -376,16 +376,16 @@ export function matchRunningAppIds(registeredApps: ResolvedRegisteredApp[], proc
  * @param {string[]} right 右辺
  * @returns {boolean} 同一ならtrue
  */
-export function areSameAppIds(left: string[], right: string[]): boolean {
+export function AreSameAppIds(left: string[], right: string[]): boolean {
 	// 件数が違う
 	if (left.length !== right.length) {
 		return false;
 	}
 
 	// 比較用に並べた左辺
-	const sortedLeft  = [...left].sort();
+	const SORTED_LEFT  = [...left].sort();
 	// 比較用に並べた右辺
-	const sortedRight = [...right].sort();
+	const SORTED_RIGHT = [...right].sort();
 
-	return sortedLeft.every((value, index) => value === sortedRight[index]);
+	return SORTED_LEFT.every((value, index) => value === SORTED_RIGHT[index]);
 }

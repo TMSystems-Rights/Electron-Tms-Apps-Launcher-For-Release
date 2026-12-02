@@ -28,16 +28,16 @@ Object.assign(TMS_AL, {
 		 */
 		Contains: function (appName, query) {
 			// 比較用に正規化したアプリ名。空入力は空文字になる
-			const normalizedName  = TMS_AL.Search.Normalize(appName);
+			const NORMALIZED_NAME  = TMS_AL.Search.Normalize(appName);
 			// 比較用に正規化した検索文字列。空なら一致させない
-			const normalizedQuery = TMS_AL.Search.Normalize(query);
+			const NORMALIZED_QUERY = TMS_AL.Search.Normalize(query);
 
 			// 検索文字列が空なら部分一致しない
-			if (!normalizedQuery) {
+			if (!NORMALIZED_QUERY) {
 				return false;
 			}
 
-			return normalizedName.includes(normalizedQuery);
+			return NORMALIZED_NAME.includes(NORMALIZED_QUERY);
 		},
 
 		/**
@@ -48,65 +48,63 @@ Object.assign(TMS_AL, {
 		 */
 		BuildHighlightParts: function (value, query) {
 			// 表示する元文字列。null や未指定は空文字
-			const text            = String(value ?? '');
+			const TEXT             = String(value ?? '');
 			// 空白を除いて正規化した検索文字列。空なら分割しない
-			const normalizedQuery = TMS_AL.Search.Normalize(query);
+			const NORMALIZED_QUERY = TMS_AL.Search.Normalize(query);
 
 			// 表示文字列か検索文字列が空なら強調しない。どちらか欠けると全文をそのまま返す
-			if (!text || !normalizedQuery) {
+			if (!TEXT || !NORMALIZED_QUERY) {
 				return [
 					{
 						// 分割しない全文。空でもそのまま返す
-						text,
+						text: TEXT,
 						// 一致箇所が無いので強調しない
 						highlight: false
 					}
 				];
 			}
 
-			// ----------------------------------------------
 			// 正規化後の比較文字。空白は入れない
-			const valueChars = [];
+			const VALUE_CHARS = [];
 			// 比較文字から元文字列の範囲へ戻す対応。要素が無いときは連続一致を探さない
-			const charMap    = [];
+			const CHAR_MAP    = [];
 			// 元文字列上の読み位置。単位は UTF-16 コード単位。先頭は 0
-			let offset       = 0;
+			let offset        = 0;
 
 			// 元文字列の 1 文字。サロゲートペアも 1 文字として扱う
-			for (const char of text) {
+			for (const CHAR of TEXT) {
 				// この文字の開始位置。単位は UTF-16 コード単位
-				const start           = offset;
-				offset               += char.length;
+				const START            = offset;
+				offset                += CHAR.length;
 				// この 1 文字を正規化した比較文字。空白だけなら空になり、対応表にも積まない
-				const normalizedChars = Array.from(char.normalize('NFKC').toLocaleLowerCase().replace(/\s/gu, ''));
+				const NORMALIZED_CHARS = Array.from(CHAR.normalize('NFKC').toLocaleLowerCase().replace(/\s/gu, ''));
 
 				// 正規化で増えた比較文字。元の範囲は同じ start と end を共有する
-				for (const normalizedChar of normalizedChars) {
-					valueChars.push(normalizedChar);
-					charMap.push({
+				for (const NORMALIZED_CHAR of NORMALIZED_CHARS) {
+					VALUE_CHARS.push(NORMALIZED_CHAR);
+					CHAR_MAP.push({
 						// 元文字列での開始位置。単位は UTF-16 コード単位
-						start,
+						start: START,
 						// この元文字の直後。正規化で比較文字が増えても範囲は一つ
 						end: offset
 					});
 				}
 			}
 
-			// ----------------------------------------------
 			// 検索文字列の比較文字。この順の連続が部分一致
-			const queryChars = Array.from(normalizedQuery);
+			const QUERY_CHARS = Array.from(NORMALIZED_QUERY);
 			// 見つかった強調範囲。空のときは文字単位の一致へ落とす
-			const ranges     = [];
+			const RANGES      = [];
 
 			// 連続一致を試し始める比較文字の位置。末尾が検索文字数に足りない位置は試さない
-			for (let index = 0; index <= valueChars.length - queryChars.length;) {
+			for (let index = 0; index <= VALUE_CHARS.length - QUERY_CHARS.length;) {
 				// この位置からの連続一致。途中で 1 文字でも違えば false
 				let matched = true;
 
 				// 検索側の何文字目か。0 から検索文字数の手前まで
-				for (let queryIndex = 0; queryIndex < queryChars.length; queryIndex += 1) {
+				for (let queryIndex = 0; queryIndex < QUERY_CHARS.length; queryIndex += 1) {
 					// 比較文字が 1 文字でも違うとその位置は連続一致ではない
-					if (valueChars[index + queryIndex] !== queryChars[queryIndex]) {
+					if (VALUE_CHARS[index + queryIndex] !== QUERY_CHARS[queryIndex]) {
 						matched = false;
 						break;
 					}
@@ -118,58 +116,58 @@ Object.assign(TMS_AL, {
 					continue;
 				}
 
-				ranges.push({
+				RANGES.push({
 					// 元文字列での開始位置。一致の先頭文字
-					start: charMap[index].start,
+					start: CHAR_MAP[index].start,
 					// 元文字列での終了位置。一致した最後の文字の直後
-					end: charMap[index + queryChars.length - 1].end,
+					end: CHAR_MAP[index + QUERY_CHARS.length - 1].end,
 					// 連続した部分一致。文字単位のばらばら一致とは分ける
 					kind: 'partial'
 				});
-				index += queryChars.length;
+				index += QUERY_CHARS.length;
 			}
 
 			// 連続一致が一つも無いときだけ、文字の出現回数でばらばらに強調する
-			if (ranges.length === 0) {
+			if (RANGES.length === 0) {
 				// 検索文字ごとに、まだ消費していない個数。0 になった文字はもう強調しない
-				const remainingCounts = new Map();
+				const REMAINING_COUNTS = new Map();
 
 				// 検索側の 1 文字。同じ文字は必要個数だけ数える
-				for (const char of queryChars) {
-					remainingCounts.set(char, (remainingCounts.get(char) ?? 0) + 1);
+				for (const CHAR of QUERY_CHARS) {
+					REMAINING_COUNTS.set(CHAR, (REMAINING_COUNTS.get(CHAR) ?? 0) + 1);
 				}
 
 				// アプリ名側の比較文字位置。先頭から必要個数だけ消費する
-				for (let index = 0; index < valueChars.length; index += 1) {
+				for (let index = 0; index < VALUE_CHARS.length; index += 1) {
 					// この位置の比較文字
-					const char      = valueChars[index];
+					const CHAR      = VALUE_CHARS[index];
 					// この文字の残り必要数。マップに無いときは 0
-					const remaining = remainingCounts.get(char) ?? 0;
+					const REMAINING = REMAINING_COUNTS.get(CHAR) ?? 0;
 
 					// 必要数が残っていない文字は強調しない
-					if (remaining < 1) {
+					if (REMAINING < 1) {
 						continue;
 					}
 
-					ranges.push({
+					RANGES.push({
 						// 元文字列での開始位置。この 1 文字
-						start: charMap[index].start,
+						start: CHAR_MAP[index].start,
 						// 元文字列での終了位置。この 1 文字の直後
-						end: charMap[index].end,
+						end: CHAR_MAP[index].end,
 						// 連続ではない 1 文字一致
 						kind: 'character'
 					});
-					remainingCounts.set(char, remaining - 1);
+					REMAINING_COUNTS.set(CHAR, REMAINING - 1);
 				}
 
 				// 消費しきれなかった検索文字の残り個数。1 以上が一つでもあると全体不一致
-				for (const remaining of remainingCounts.values()) {
+				for (const REMAINING of REMAINING_COUNTS.values()) {
 					// 検索文字がアプリ名に足りないときは強調せず全文を返す
-					if (remaining > 0) {
+					if (REMAINING > 0) {
 						return [
 							{
 								// 一致しなかった全文
-								text,
+								text: TEXT,
 								// 強調しない
 								highlight: false
 							}
@@ -178,46 +176,45 @@ Object.assign(TMS_AL, {
 				}
 			}
 
-			// ----------------------------------------------
 			// 組み立て中の表示パーツ。強調と非強調を交互に積む
-			const parts = [];
+			const PARTS = [];
 			// 次に未出力の元文字列位置。単位は UTF-16 コード単位。先頭は 0
 			let cursor  = 0;
 
 			// 強調する範囲。開始位置の昇順
-			for (const range of ranges) {
+			for (const RANGE of RANGES) {
 				// 直前の強調の終わりから、この強調の手前まで非強調として出す
-				if (cursor < range.start) {
-					parts.push({
+				if (cursor < RANGE.start) {
+					PARTS.push({
 						// 強調しない区間の文字列
-						text: text.slice(cursor, range.start),
+						text: TEXT.slice(cursor, RANGE.start),
 						// 強調しない
 						highlight: false
 					});
 				}
 
-				parts.push({
+				PARTS.push({
 					// 強調する区間の文字列
-					text: text.slice(range.start, range.end),
+					text: TEXT.slice(RANGE.start, RANGE.end),
 					// 強調する
 					highlight: true,
 					// 連続一致か、1 文字ずつの一致か
-					kind: range.kind
+					kind: RANGE.kind
 				});
-				cursor = range.end;
+				cursor = RANGE.end;
 			}
 
 			// 最後の強調の後ろに文字が残っていれば、非強調として足す
-			if (cursor < text.length) {
-				parts.push({
+			if (cursor < TEXT.length) {
+				PARTS.push({
 					// 末尾の非強調文字列
-					text: text.slice(cursor),
+					text: TEXT.slice(cursor),
 					// 強調しない
 					highlight: false
 				});
 			}
 
-			return parts;
+			return PARTS;
 		},
 
 		/**
@@ -227,18 +224,18 @@ Object.assign(TMS_AL, {
 		 */
 		GetPathFileName: function (filePath) {
 			// 両端の空白とダブルクォートを除いたパス。空入力は空文字
-			const trimmedPath    = String(filePath ?? '')
+			const TRIMMED_PATH    = String(filePath ?? '')
 				.trim()
 				.replace(/^"+|"+$/gu, '');
 			// 末尾の区切りを除いたパス。区切りだけだったときは空文字
-			const normalizedPath = trimmedPath.replace(/[\\/]+$/gu, '');
+			const NORMALIZED_PATH = TRIMMED_PATH.replace(/[\\/]+$/gu, '');
 
 			// パスが空ならファイル名は空文字
-			if (!normalizedPath) {
+			if (!NORMALIZED_PATH) {
 				return '';
 			}
 
-			return normalizedPath.split(/[\\/]/u).pop() ?? '';
+			return NORMALIZED_PATH.split(/[\\/]/u).pop() ?? '';
 		},
 
 		/**
@@ -250,9 +247,9 @@ Object.assign(TMS_AL, {
 		 */
 		ContainsApp: function (appName, appPath, query) {
 			// 実行パスから取り出したファイル名。パスが空なら空文字で、名前側だけの判定になる
-			const pathFileName = TMS_AL.Search.GetPathFileName(appPath);
+			const PATH_FILE_NAME = TMS_AL.Search.GetPathFileName(appPath);
 
-			return TMS_AL.Search.Contains(appName, query) || TMS_AL.Search.Contains(pathFileName, query);
+			return TMS_AL.Search.Contains(appName, query) || TMS_AL.Search.Contains(PATH_FILE_NAME, query);
 		},
 
 		/**
@@ -263,17 +260,17 @@ Object.assign(TMS_AL, {
 		 */
 		MergeSearchGroups: function (partialItems, otherItems) {
 			// 部分一致を先頭に並べた結果。このあと仕切りと文字一致を足す
-			const results = partialItems.slice();
+			const RESULTS = partialItems.slice();
 
 			// 部分一致とそれ以外が両方あるときだけ仕切りを入れる。どちらかが空なら境目は不要
 			if (partialItems.length > 0 && otherItems.length > 0) {
-				results.push({
+				RESULTS.push({
 					// アプリ行ではない境目
 					type: 'separator'
 				});
 			}
 
-			return results.concat(otherItems);
+			return RESULTS.concat(otherItems);
 		},
 
 		/**
@@ -284,35 +281,34 @@ Object.assign(TMS_AL, {
 		 */
 		Matches: function (appName, query) {
 			// 比較用に正規化したアプリ名。空入力は空文字
-			const normalizedName  = TMS_AL.Search.Normalize(appName);
+			const NORMALIZED_NAME  = TMS_AL.Search.Normalize(appName);
 			// 比較用に正規化した検索文字列。空なら一致させない
-			const normalizedQuery = TMS_AL.Search.Normalize(query);
+			const NORMALIZED_QUERY = TMS_AL.Search.Normalize(query);
 
 			// 検索文字列が空なら一致しない
-			if (!normalizedQuery) {
+			if (!NORMALIZED_QUERY) {
 				return false;
 			}
 
 			// アプリ名に含まれる文字の残り個数。同じ文字は出現回数だけ入る
-			const counts = new Map();
+			const COUNTS = new Map();
 
 			// アプリ名側の 1 文字。出現回数を数える
-			for (const char of normalizedName) {
-				counts.set(char, (counts.get(char) ?? 0) + 1);
+			for (const CHAR of NORMALIZED_NAME) {
+				COUNTS.set(CHAR, (COUNTS.get(CHAR) ?? 0) + 1);
 			}
 
-			// ----------------------------------------------
 			// 検索側の 1 文字。必要個数をアプリ名側から消費する
-			for (const char of normalizedQuery) {
+			for (const CHAR of NORMALIZED_QUERY) {
 				// この文字の残り個数。アプリ名に無いときは 0
-				const remaining = counts.get(char) ?? 0;
+				const REMAINING = COUNTS.get(CHAR) ?? 0;
 
 				// 必要数が残っていない文字があれば不一致
-				if (remaining < 1) {
+				if (REMAINING < 1) {
 					return false;
 				}
 
-				counts.set(char, remaining - 1);
+				COUNTS.set(CHAR, REMAINING - 1);
 			}
 
 			return true;
@@ -327,9 +323,9 @@ Object.assign(TMS_AL, {
 		 */
 		MatchesApp: function (appName, appPath, query) {
 			// 実行パスから取り出したファイル名。パスが空なら空文字で、名前側だけの判定になる
-			const pathFileName = TMS_AL.Search.GetPathFileName(appPath);
+			const PATH_FILE_NAME = TMS_AL.Search.GetPathFileName(appPath);
 
-			return TMS_AL.Search.Matches(appName, query) || TMS_AL.Search.Matches(pathFileName, query);
+			return TMS_AL.Search.Matches(appName, query) || TMS_AL.Search.Matches(PATH_FILE_NAME, query);
 		}
 	}
 });

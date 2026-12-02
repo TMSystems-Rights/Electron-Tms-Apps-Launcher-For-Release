@@ -20,7 +20,7 @@
 	overflow: hidden;
 }
 
-.tms-al-group__header {
+.tms-al-group-header {
 	display: flex;
 	align-items: center;
 	gap: 8px;
@@ -31,11 +31,11 @@
 	user-select: none;
 }
 
-.tms-al-group--expanded .tms-al-group__header {
+.tms-al-group-expanded .tms-al-group-header {
 	border-bottom-color: var(--tms-al-color-border);
 }
 
-.tms-al-group__toggle-icon {
+.tms-al-group-toggle-icon {
 	flex-shrink: 0;
 	width: 16px;
 	font-size: 11px;
@@ -43,30 +43,30 @@
 	text-align: center;
 }
 
-.tms-al-group__name {
+.tms-al-group-name {
 	flex: 1;
 	font-weight: 600;
 	font-size: 13px;
 }
 
-.tms-al-group__count {
+.tms-al-group-count {
 	font-size: 11px;
 	color: var(--tms-al-color-text-muted);
 }
 
-.tms-al-group__actions {
+.tms-al-group-actions {
 	display: flex;
 	flex-shrink: 0;
 	gap: 4px;
 }
 
-.tms-al-group__apps {
+.tms-al-group-apps {
 	display: none;
 	padding: 4px 0;
 	min-height: 4px;
 }
 
-.tms-al-group--expanded .tms-al-group__apps {
+.tms-al-group-expanded .tms-al-group-apps {
 	display: block;
 }
 
@@ -83,17 +83,17 @@
 	border-bottom: 1px solid var(--tms-al-color-border);
 }
 
-.tms-al-app-row--running {
+.tms-al-app-row-running {
 	background-color: var(--tms-al-color-running-bg);
 	box-shadow: inset 3px 0 0 var(--tms-al-color-running);
 }
 
-.tms-al-app-row--search-preview {
+.tms-al-app-row-search-preview {
 	background-color: var(--tms-al-color-preview-bg);
 	box-shadow: inset 3px 0 0 var(--tms-al-color-preview);
 }
 
-.tms-al-app-row__running-state {
+.tms-al-app-row-running-state {
 	flex-shrink: 0;
 	width: 8px;
 	height: 8px;
@@ -106,19 +106,19 @@
 }
 
 /* ----- ドラッグ中だけ透過とカーソルを変える ----- */
-.tms-al-app-row--dragging,
-.tms-al-group--dragging {
+.tms-al-app-row-dragging,
+.tms-al-group-dragging {
 	opacity: 0.85;
 	background-color: var(--tms-al-color-bg);
 	pointer-events: none;
 }
 
-body.tms-al-body--dragging {
+body.tms-al-body-dragging {
 	cursor: grabbing;
 	user-select: none;
 }
 
-.tms-al-app-row__drag {
+.tms-al-app-row-drag {
 	flex-shrink: 0;
 	display: inline-flex;
 	align-items: center;
@@ -133,11 +133,11 @@ body.tms-al-body--dragging {
 	touch-action: none;
 }
 
-.tms-al-app-row__drag:active {
+.tms-al-app-row-drag:active {
 	cursor: grabbing;
 }
 
-.tms-al-group__drag-handle {
+.tms-al-group-drag-handle {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -147,33 +147,33 @@ body.tms-al-body--dragging {
 	touch-action: none;
 }
 
-.tms-al-group__drag-handle:active {
+.tms-al-group-drag-handle:active {
 	cursor: grabbing;
 }
 
-.tms-al-app-row__icon-wrap {
+.tms-al-app-row-icon-wrap {
 	position: relative;
 	flex-shrink: 0;
 	width: 24px;
 	height: 24px;
 }
 
-.tms-al-app-row__icon {
+.tms-al-app-row-icon {
 	flex-shrink: 0;
 	width: 24px;
 	height: 24px;
 	object-fit: contain;
 }
 
-.tms-al-app-row__icon-wrap .tms-al-app-row__icon,
-.tms-al-app-row__icon-wrap .tms-al-app-row__icon--fallback {
+.tms-al-app-row-icon-wrap .tms-al-app-row-icon,
+.tms-al-app-row-icon-wrap .tms-al-app-row-icon-fallback {
 	position: absolute;
 	inset: 0;
 	width: 100%;
 	height: 100%;
 }
 
-.tms-al-app-row__icon--fallback {
+.tms-al-app-row-icon-fallback {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -185,7 +185,7 @@ body.tms-al-body--dragging {
 	border-radius: 4px;
 }
 
-.tms-al-app-row__name {
+.tms-al-app-row-name {
 	flex: 1 1 0;
 	min-width: 0;
 	overflow: hidden;
@@ -193,17 +193,17 @@ body.tms-al-body--dragging {
 	white-space: nowrap;
 }
 
-.tms-al-app-row__name-link {
+.tms-al-app-row-name-link {
 	color: var(--tms-al-color-primary);
 	text-decoration: none;
 	cursor: pointer;
 }
 
-.tms-al-app-row__name-link:hover {
+.tms-al-app-row-name-link:hover {
 	text-decoration: underline;
 }
 
-.tms-al-app-row__path {
+.tms-al-app-row-path {
 	flex: 0 1 auto;
 	max-width: 110px;
 	min-width: 0;
@@ -214,33 +214,33 @@ body.tms-al-body--dragging {
 	color: var(--tms-al-color-text-muted);
 }
 
-.tms-al-app-row__warn {
+.tms-al-app-row-warn {
 	flex-shrink: 0;
 	color: #d97706;
 	font-size: 14px;
 }
 
-.tms-al-app-row__actions {
+.tms-al-app-row-actions {
 	display: flex;
 	flex-shrink: 0;
 	gap: 4px;
 }
 
-.tms-al-btn--small {
+.tms-al-btn-small {
 	padding: 3px 8px;
 	font-size: 11px;
 }
 
-.tms-al-btn--danger {
+.tms-al-btn-danger {
 	color: var(--tms-al-color-danger);
 	border-color: var(--tms-al-color-danger);
 }
 
-.tms-al-btn--danger:hover {
+.tms-al-btn-danger:hover {
 	color: #ffffff;
 	background-color: var(--tms-al-color-danger);
 }
 
-.tms-al-toolbar__add-group {
+.tms-al-toolbar-add-group {
 	margin-right: auto;
 }

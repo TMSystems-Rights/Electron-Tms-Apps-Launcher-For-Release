@@ -179,7 +179,7 @@ body.tms-al-window-focused .tms-al-header {
 	border-bottom-color: color-mix(in srgb, var(--tms-al-titlebar-active-text) 24%, transparent);
 }
 
-.tms-al-header__drag {
+.tms-al-header-drag {
 	display: flex;
 	flex: 1;
 	align-items: center;
@@ -201,7 +201,7 @@ body.tms-al-window-focused .tms-al-header {
 	background-color: color-mix(in srgb, currentColor 12%, transparent);
 }
 
-.tms-al-header__title {
+.tms-al-header-title {
 	margin: 0;
 	font-size: 16px;
 	font-weight: 600;
@@ -229,7 +229,7 @@ body.tms-al-window-focused .tms-al-header {
 	margin-bottom: 12px;
 }
 
-.tms-al-toolbar__spacer {
+.tms-al-toolbar-spacer {
 	flex: 1;
 }
 
@@ -240,7 +240,7 @@ body.tms-al-window-focused .tms-al-header {
 	max-width: 420px;
 }
 
-.tms-al-search__input {
+.tms-al-search-input {
 	width: 100%;
 	padding: 6px 10px;
 	font: inherit;
@@ -251,13 +251,13 @@ body.tms-al-window-focused .tms-al-header {
 	border-radius: var(--tms-al-radius);
 }
 
-.tms-al-search__input:focus-visible {
+.tms-al-search-input:focus-visible {
 	outline: 2px solid var(--tms-al-color-focus-ring);
 	outline-offset: 1px;
 }
 
 /* 検索結果をグループ一覧より前に出す */
-.tms-al-search__results {
+.tms-al-search-results {
 	position: absolute;
 	z-index: 20;
 	top: calc(100% + 4px);
@@ -272,14 +272,14 @@ body.tms-al-window-focused .tms-al-header {
 	box-shadow: var(--tms-al-shadow);
 }
 
-.tms-al-search__option,
-.tms-al-search__empty {
+.tms-al-search-option,
+.tms-al-search-empty {
 	padding: 7px 9px;
 	font-size: 12px;
 	border-radius: 4px;
 }
 
-.tms-al-search__option {
+.tms-al-search-option {
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
@@ -287,7 +287,7 @@ body.tms-al-window-focused .tms-al-header {
 	cursor: pointer;
 }
 
-.tms-al-search__option-line {
+.tms-al-search-option-line {
 	display: block;
 	min-width: 0;
 	overflow: hidden;
@@ -295,16 +295,16 @@ body.tms-al-window-focused .tms-al-header {
 	white-space: nowrap;
 }
 
-.tms-al-search__option-line--path {
+.tms-al-search-option-line-path {
 	font-size: 11px;
 	color: var(--tms-al-color-text-muted);
 }
 
-.tms-al-search__group-name {
+.tms-al-search-group-name {
 	color: var(--tms-al-color-text-muted);
 }
 
-.tms-al-search__highlight {
+.tms-al-search-highlight {
 	padding: 0 1px;
 	font-weight: 600;
 	color: var(--tms-al-color-search-highlight-text);
@@ -312,7 +312,7 @@ body.tms-al-window-focused .tms-al-header {
 	border-radius: 2px;
 }
 
-.tms-al-search__highlight--character {
+.tms-al-search-highlight-character {
 	padding: 0;
 	color: var(--tms-al-color-search-highlight-text);
 	background-color: transparent;
@@ -320,16 +320,16 @@ body.tms-al-window-focused .tms-al-header {
 	border-radius: 0;
 }
 
-.tms-al-search__option:hover,
-.tms-al-search__option[aria-selected='true'] {
+.tms-al-search-option:hover,
+.tms-al-search-option[aria-selected='true'] {
 	background: var(--tms-al-color-preview-bg);
 }
 
-.tms-al-search__empty {
+.tms-al-search-empty {
 	color: var(--tms-al-color-text-muted);
 }
 
-.tms-al-search__separator {
+.tms-al-search-separator {
 	height: 1px;
 	margin: 4px 6px;
 	background: var(--tms-al-color-border);
@@ -366,11 +366,11 @@ body.tms-al-window-focused .tms-al-header {
 	overflow: hidden;
 }
 
-.tms-al-pane-container--single .tms-al-pane {
+.tms-al-pane-container-single .tms-al-pane {
 	flex: 1;
 }
 
-.tms-al-pane-container--multi .tms-al-pane {
+.tms-al-pane-container-multi .tms-al-pane {
 	flex: 1;
 	min-width: 0;
 }
@@ -403,7 +403,7 @@ body.tms-al-window-focused .tms-al-header {
 	border-top: 1px solid var(--tms-al-color-border);
 }
 
-.tms-al-footer__copyright {
+.tms-al-footer-copyright {
 	flex: 1;
 	text-align: center;
 }
@@ -439,21 +439,21 @@ body.tms-al-window-focused .tms-al-header {
 	outline-offset: 2px;
 }
 
-.tms-al-btn--primary {
+.tms-al-btn-primary {
 	color: #ffffff;
 	background-color: var(--tms-al-color-primary);
 	border-color: var(--tms-al-color-primary);
 }
 
-.tms-al-btn--primary:hover {
+.tms-al-btn-primary:hover {
 	background-color: var(--tms-al-color-primary-hover);
 	border-color: var(--tms-al-color-primary-hover);
 }
 
-.tms-al-btn--secondary {
+.tms-al-btn-secondary {
 	font-size: 12px;
 }
 
-.tms-al-btn--icon {
+.tms-al-btn-icon {
 	font-size: 13px;
 }

@@ -3,13 +3,13 @@
  * 一致ルールは running-apps-match に渡し、このファイルは監視の開始と通知を持つ
  * @file
  */
-import fs from 'node:fs';
-import path from 'node:path';
+import FS from 'node:fs';
+import PATH from 'node:path';
 import { execFile } from 'node:child_process';
 import { app, BrowserWindow } from 'electron';
-import { logger } from './logger';
-import { normalizeExecutablePath, readShortcut } from './native';
-import { areSameAppIds, getBatchLaunchExecutable, getProfileDirectory, isWindowsAppAliasPath, matchRunningAppIds } from './running-apps-match';
+import { LOGGER } from './logger';
+import { NormalizeExecutablePath, ReadShortcut } from './native';
+import { AreSameAppIds, GetBatchLaunchExecutable, GetProfileDirectory, IsWindowsAppAliasPath, MatchRunningAppIds } from './running-apps-match';
 import type { ResolvedRegisteredApp } from './running-apps-match';
 import type { LauncherApp, RunningAppsPayload, TaskbarAppProcess } from './types';
 
@@ -24,34 +24,34 @@ const SHORTCUT_IDENTITY_TIMEOUT_MS = 20000;
  * PowerShell列挙スクリプトのパスを取得する
  * @returns {string} スクリプト絶対パス
  */
-function getEnumerationScriptPath(): string {
-	return app.isPackaged ? path.join(process.resourcesPath, 'get-taskbar-apps.ps1') : path.join(app.getAppPath(), 'resources', 'get-taskbar-apps.ps1');
+function GetEnumerationScriptPath(): string {
+	return app.isPackaged ? PATH.join(process.resourcesPath, 'get-taskbar-apps.ps1') : PATH.join(app.getAppPath(), 'resources', 'get-taskbar-apps.ps1');
 }
 
 /**
  * PIDLショートカット識別スクリプトのパスを取得する
  * @returns {string} スクリプト絶対パス
  */
-function getShortcutIdentityScriptPath(): string {
-	return app.isPackaged ? path.join(process.resourcesPath, 'get-shortcut-identity.ps1') : path.join(app.getAppPath(), 'resources', 'get-shortcut-identity.ps1');
+function GetShortcutIdentityScriptPath(): string {
+	return app.isPackaged ? PATH.join(process.resourcesPath, 'get-shortcut-identity.ps1') : PATH.join(app.getAppPath(), 'resources', 'get-shortcut-identity.ps1');
 }
 
 /**
  * Windows PowerShellの実行ファイルパスを取得する
  * @returns {string} powershell.exeパス
  */
-function getPowerShellPath(): string {
+function GetPowerShellPath(): string {
 	// SystemRoot、WINDIR、どちらも無ければ C:\Windows
-	const windowsDir = process.env.SystemRoot || process.env.WINDIR || 'C:\\Windows';
+	const WINDOWS_DIR = process.env.SystemRoot || process.env.WINDIR || 'C:\\Windows';
 
-	return path.join(windowsDir, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+	return PATH.join(WINDOWS_DIR, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 }
 
 /**
  * タスクバー対象プロセスを列挙する
  * @returns {Promise<TaskbarAppProcess[]>} プロセス一覧
  */
-export function enumerateTaskbarProcesses(): Promise<TaskbarAppProcess[]> {
+export function EnumerateTaskbarProcesses(): Promise<TaskbarAppProcess[]> {
 	// Windows 以外ではタスクバーを列挙しない
 	if (process.platform !== 'win32') {
 		return Promise.resolve([]);
@@ -59,8 +59,8 @@ export function enumerateTaskbarProcesses(): Promise<TaskbarAppProcess[]> {
 
 	return new Promise((resolve, reject) => {
 		execFile(
-			getPowerShellPath(),
-			['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', getEnumerationScriptPath()],
+			GetPowerShellPath(),
+			['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', GetEnumerationScriptPath()],
 			{
 				// 標準出力の文字コード
 				encoding: 'utf8',
@@ -78,24 +78,24 @@ export function enumerateTaskbarProcesses(): Promise<TaskbarAppProcess[]> {
 
 				try {
 					// JSON の根。空出力は空配列として扱う
-					const parsed: unknown = JSON.parse(stdout.trim() || '[]');
+					const PARSED: unknown = JSON.parse(stdout.trim() || '[]');
 					// 配列でなければ 1 件の配列にそろえる
-					const values          = Array.isArray(parsed) ? parsed : [parsed];
+					const VALUES          = Array.isArray(PARSED) ? PARSED : [PARSED];
 					// pid と実行パスを持つ要素だけ
-					const processes       = values.filter((value): value is TaskbarAppProcess => {
+					const PROCESSES       = VALUES.filter((value): value is TaskbarAppProcess => {
 						// null、またはオブジェクトでない
 						if (!value || typeof value !== 'object') {
 							return false;
 						}
 
 						// 必須フィールドの有無を見る途中形
-						const candidate = value as Partial<TaskbarAppProcess>;
+						const CANDIDATE = value as Partial<TaskbarAppProcess>;
 
-						return Number.isInteger(candidate.pid) && typeof candidate.processName === 'string' && typeof candidate.executablePath === 'string' && candidate.executablePath.length > 0;
+						return Number.isInteger(CANDIDATE.pid) && typeof CANDIDATE.processName === 'string' && typeof CANDIDATE.executablePath === 'string' && CANDIDATE.executablePath.length > 0;
 					});
 
 					resolve(
-						processes.map((processInfo) => ({
+						PROCESSES.map((processInfo) => ({
 							...processInfo,
 							// コマンドライン。文字列でなければ空
 							commandLine: typeof processInfo.commandLine === 'string' ? processInfo.commandLine : '',
@@ -118,7 +118,7 @@ export function enumerateTaskbarProcesses(): Promise<TaskbarAppProcess[]> {
  * @param {string[]} shortcutPaths ショートカットパス
  * @returns {Promise<Map<string, { targetParsingPath: string; appUserModelId: string; resolvedExecutablePath: string; displayName: string }>>} パス別Shell識別情報
  */
-function getShortcutIdentities(shortcutPaths: string[]): Promise<
+function GetShortcutIdentities(shortcutPaths: string[]): Promise<
 	Map<
 		string,
 		{
@@ -136,8 +136,8 @@ function getShortcutIdentities(shortcutPaths: string[]): Promise<
 
 	return new Promise((resolve) => {
 		execFile(
-			getPowerShellPath(),
-			['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', getShortcutIdentityScriptPath(), '-ShortcutPathsBase64', Buffer.from(JSON.stringify(shortcutPaths), 'utf8').toString('base64')],
+			GetPowerShellPath(),
+			['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', GetShortcutIdentityScriptPath(), '-ShortcutPathsBase64', Buffer.from(JSON.stringify(shortcutPaths), 'utf8').toString('base64')],
 			{
 				// 標準出力の文字コード
 				encoding: 'utf8',
@@ -151,7 +151,7 @@ function getShortcutIdentities(shortcutPaths: string[]): Promise<
 			(error, stdout) => {
 				// プロセス起動またはタイムアウトに失敗した
 				if (error) {
-					logger.warn('Shortcut identity extraction failed', {
+					LOGGER.Warn('Shortcut identity extraction failed', {
 						// 渡したショートカットの件数
 						count: shortcutPaths.length,
 						// 失敗理由
@@ -163,11 +163,11 @@ function getShortcutIdentities(shortcutPaths: string[]): Promise<
 
 				try {
 					// JSON の根。空出力は空配列として扱う
-					const parsed: unknown       = JSON.parse(stdout.trim() || '[]');
+					const PARSED: unknown        = JSON.parse(stdout.trim() || '[]');
 					// 配列でなければ 1 件の配列にそろえる
-					const values                = Array.isArray(parsed) ? parsed : [parsed];
+					const VALUES                 = Array.isArray(PARSED) ? PARSED : [PARSED];
 					// 小文字パスをキーにした識別結果。失敗行も含む
-					const identities            = new Map<
+					const IDENTITIES             = new Map<
 						string,
 						{
 							targetParsingPath: string;
@@ -177,16 +177,16 @@ function getShortcutIdentities(shortcutPaths: string[]): Promise<
 						}
 					>();
 					// エラー文字列があったショートカット。無ければ空
-					const failedPaths: string[] = [];
+					const FAILED_PATHS: string[] = [];
 
-					for (const value of values) {
+					for (const VALUE of VALUES) {
 						// null、またはオブジェクトでない
-						if (!value || typeof value !== 'object') {
+						if (!VALUE || typeof VALUE !== 'object') {
 							continue;
 						}
 
 						// スクリプトが返した 1 件。欠落フィールドは unknown
-						const identity = value as {
+						const IDENTITY = VALUE as {
 							shortcutPath?: unknown;
 							targetParsingPath?: unknown;
 							appUserModelId?: unknown;
@@ -196,38 +196,38 @@ function getShortcutIdentities(shortcutPaths: string[]): Promise<
 						};
 
 						// どのショートカットか分からない
-						if (typeof identity.shortcutPath !== 'string') {
+						if (typeof IDENTITY.shortcutPath !== 'string') {
 							continue;
 						}
 
 						// エラー文字列があり、かつ空でない
-						if (typeof identity.error === 'string' && identity.error) {
-							failedPaths.push(identity.shortcutPath);
+						if (typeof IDENTITY.error === 'string' && IDENTITY.error) {
+							FAILED_PATHS.push(IDENTITY.shortcutPath);
 						}
 
-						identities.set(normalizeExecutablePath(identity.shortcutPath).toLowerCase(), {
+						IDENTITIES.set(NormalizeExecutablePath(IDENTITY.shortcutPath).toLowerCase(), {
 							// Shell の解析パス。無ければ空
-							targetParsingPath: typeof identity.targetParsingPath === 'string' ? identity.targetParsingPath : '',
+							targetParsingPath: typeof IDENTITY.targetParsingPath === 'string' ? IDENTITY.targetParsingPath : '',
 							// AppUserModelID。無ければ空
-							appUserModelId: typeof identity.appUserModelId === 'string' ? identity.appUserModelId : '',
+							appUserModelId: typeof IDENTITY.appUserModelId === 'string' ? IDENTITY.appUserModelId : '',
 							// 解決した exe。無ければ空
-							resolvedExecutablePath: typeof identity.resolvedExecutablePath === 'string' ? identity.resolvedExecutablePath : '',
+							resolvedExecutablePath: typeof IDENTITY.resolvedExecutablePath === 'string' ? IDENTITY.resolvedExecutablePath : '',
 							// 表示名。無ければ空
-							displayName: typeof identity.displayName === 'string' ? identity.displayName : ''
+							displayName: typeof IDENTITY.displayName === 'string' ? IDENTITY.displayName : ''
 						});
 					}
 
 					// 解決できなかったショートカットがある
-					if (failedPaths.length > 0) {
-						logger.warn('Some shortcut identities could not be resolved', {
+					if (FAILED_PATHS.length > 0) {
+						LOGGER.Warn('Some shortcut identities could not be resolved', {
 							// 失敗件数
-							count: failedPaths.length,
+							count: FAILED_PATHS.length,
 							// 失敗したショートカット
-							paths: failedPaths
+							paths: FAILED_PATHS
 						});
 					}
 
-					resolve(identities);
+					resolve(IDENTITIES);
 				} catch {
 					resolve(new Map());
 				}
@@ -241,43 +241,43 @@ function getShortcutIdentities(shortcutPaths: string[]): Promise<
  * @param {string} targetParsingPath Shell識別子
  * @returns {string} 実行パス。AUMIDの場合は空文字
  */
-function resolveParsingPathExecutable(targetParsingPath: string): string {
+function ResolveParsingPathExecutable(targetParsingPath: string): string {
 	// 前後空白を除いた Shell 識別子。空なら変換しない
-	const value = targetParsingPath.trim();
+	const VALUE = targetParsingPath.trim();
 
 	// すでに絶対パスの exe である
-	if (path.win32.isAbsolute(value) && path.extname(value).toLowerCase() === '.exe') {
-		return value;
+	if (PATH.win32.isAbsolute(VALUE) && PATH.extname(VALUE).toLowerCase() === '.exe') {
+		return VALUE;
 	}
 
 	// 既知フォルダー GUID から物理フォルダへの対応。環境変数が無いときは標準パス
-	const knownFolders: Record<string, string> = {
+	const KNOWN_FOLDERS: Record<string, string> = {
 		// Program Files
 		'{6d809377-6af0-444b-8957-a3773f02200e}': process.env.ProgramW6432 ?? process.env.ProgramFiles ?? 'C:\\Program Files',
 		// Program Files (x86)
 		'{7c5a40ef-a0fb-4bfc-874a-c0f2e0b9fa8e}': process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)'
 	};
 	// GUID と相対パスの区切り。無ければ -1
-	const separatorIndex                       = value.indexOf('\\');
+	const SEPARATOR_INDEX                       = VALUE.indexOf('\\');
 
 	// フォルダ GUID だけで、相対パスが無い
-	if (separatorIndex < 0) {
+	if (SEPARATOR_INDEX < 0) {
 		return '';
 	}
 
 	// 小文字の GUID
-	const root      = value.slice(0, separatorIndex).toLowerCase();
+	const ROOT      = VALUE.slice(0, SEPARATOR_INDEX).toLowerCase();
 	// GUID より後ろの相対パス
-	const remainder = value.slice(separatorIndex + 1);
+	const REMAINDER = VALUE.slice(SEPARATOR_INDEX + 1);
 	// 既知フォルダーの物理パス。未知の GUID は undefined
-	const base      = knownFolders[root];
+	const BASE      = KNOWN_FOLDERS[ROOT];
 
 	// 既知フォルダーでない、または相対パスが exe でない
-	if (!base || path.extname(remainder).toLowerCase() !== '.exe') {
+	if (!BASE || PATH.extname(REMAINDER).toLowerCase() !== '.exe') {
 		return '';
 	}
 
-	return path.win32.join(base, remainder);
+	return PATH.win32.join(BASE, REMAINDER);
 }
 
 /**
@@ -286,27 +286,27 @@ function resolveParsingPathExecutable(targetParsingPath: string): string {
  * @param {string} args ショートカット引数
  * @returns {string} スクリプトパス
  */
-function getScriptPath(target: string, args: string): string {
+function GetScriptPath(target: string, args: string): string {
 	// bat / cmd / ps1 / vbs / js を見る正規表現
-	const scriptExtensions = /\.(?:bat|cmd|ps1|vbs|js)$/i;
+	const SCRIPT_EXTENSIONS = /\.(?:bat|cmd|ps1|vbs|js)$/i;
 
 	// ターゲット自身がスクリプトである
-	if (scriptExtensions.test(target)) {
+	if (SCRIPT_EXTENSIONS.test(target)) {
 		return target;
 	}
 
 	// 引数内のクォートされた絶対パス。無ければ null
-	const quoted = args.match(/"([a-z]:\\[^"\r\n]+\.(?:bat|cmd|ps1|vbs|js))"/i);
+	const QUOTED = args.match(/"([a-z]:\\[^"\r\n]+\.(?:bat|cmd|ps1|vbs|js))"/i);
 
 	// クォートされたスクリプトパスがある
-	if (quoted?.[1]) {
-		return quoted[1];
+	if (QUOTED?.[1]) {
+		return QUOTED[1];
 	}
 
 	// クォートされていない絶対パス。無ければ null
-	const unquoted = args.match(/([a-z]:\\[^\r\n]+?\.(?:bat|cmd|ps1|vbs|js))(?:\s|$)/i);
+	const UNQUOTED = args.match(/([a-z]:\\[^\r\n]+?\.(?:bat|cmd|ps1|vbs|js))(?:\s|$)/i);
 
-	return unquoted?.[1]?.trim() ?? '';
+	return UNQUOTED?.[1]?.trim() ?? '';
 }
 
 /**
@@ -314,20 +314,20 @@ function getScriptPath(target: string, args: string): string {
  * @param {string} scriptPath batch パス
  * @returns {string} 起動 exe パス
  */
-function getScriptLaunchExecutable(scriptPath: string): string {
+function GetScriptLaunchExecutable(scriptPath: string): string {
 	// 拡張子。小文字
-	const extension = path.extname(scriptPath).toLowerCase();
+	const EXTENSION = PATH.extname(scriptPath).toLowerCase();
 
 	// バッチ以外は起動 exe を読まない
-	if (extension !== '.bat' && extension !== '.cmd') {
+	if (EXTENSION !== '.bat' && EXTENSION !== '.cmd') {
 		return '';
 	}
 
 	try {
 		// ファイル内の start から得た exe。ファイルが無ければ空
-		const executablePath = getBatchLaunchExecutable(fs.readFileSync(scriptPath, 'utf8'));
+		const EXECUTABLE_PATH = GetBatchLaunchExecutable(FS.readFileSync(scriptPath, 'utf8'));
 
-		return executablePath && fs.existsSync(executablePath) ? executablePath : '';
+		return EXECUTABLE_PATH && FS.existsSync(EXECUTABLE_PATH) ? EXECUTABLE_PATH : '';
 	} catch {
 		return '';
 	}
@@ -340,32 +340,32 @@ function getScriptLaunchExecutable(scriptPath: string): string {
  * @param {string} localAppData LOCALAPPDATA
  * @returns {string[]} ウィンドウタイトル照合に使う表示名
  */
-function getChromiumProfileNames(executablePath: string, profileDirectory: string, localAppData: string): string[] {
+function GetChromiumProfileNames(executablePath: string, profileDirectory: string, localAppData: string): string[] {
 	// プロファイル名も LOCALAPPDATA も無い
 	if (!profileDirectory || !localAppData) {
 		return [];
 	}
 
 	// ブラウザごとの Local State 相対パス。対象外の exe は未定義
-	const localStateRelativePaths: Record<string, string[]> = {
+	const LOCAL_STATE_RELATIVE_PATHS: Record<string, string[]> = {
 		// Chrome の Local State
 		'chrome.exe': ['Google', 'Chrome', 'User Data', 'Local State'],
 		// Edge の Local State
 		'msedge.exe': ['Microsoft', 'Edge', 'User Data', 'Local State']
 	};
 	// この exe の相対パス。Chrome / Edge 以外は undefined
-	const relativePath                                      = localStateRelativePaths[path.win32.basename(executablePath).toLowerCase()];
+	const RELATIVE_PATH                                        = LOCAL_STATE_RELATIVE_PATHS[PATH.win32.basename(executablePath).toLowerCase()];
 
 	// Chrome でも Edge でもない
-	if (!relativePath) {
+	if (!RELATIVE_PATH) {
 		return [];
 	}
 
 	try {
 		// Local State の絶対パス
-		const localStatePath = path.win32.join(localAppData, ...relativePath);
+		const LOCAL_STATE_PATH = PATH.win32.join(localAppData, ...RELATIVE_PATH);
 		// Local State の JSON。読めなければ catch で空配列
-		const parsed         = JSON.parse(fs.readFileSync(localStatePath, 'utf8')) as {
+		const PARSED           = JSON.parse(FS.readFileSync(LOCAL_STATE_PATH, 'utf8')) as {
 			profile?: {
 				info_cache?: Record<
 					string,
@@ -377,15 +377,15 @@ function getChromiumProfileNames(executablePath: string, profileDirectory: strin
 			};
 		};
 		// プロファイル辞書。欠落時は空オブジェクト
-		const infoCache      = parsed.profile?.info_cache ?? {};
+		const INFO_CACHE       = PARSED.profile?.info_cache ?? {};
 		// 大文字小文字を無視して一致したキー。無ければ undefined
-		const profileKey     = Object.keys(infoCache).find((key) => key.toLowerCase() === profileDirectory.toLowerCase());
+		const PROFILE_KEY      = Object.keys(INFO_CACHE).find((key) => key.toLowerCase() === profileDirectory.toLowerCase());
 		// 一致したプロファイル。無ければ undefined
-		const profile        = profileKey ? infoCache[profileKey] : undefined;
+		const PROFILE          = PROFILE_KEY ? INFO_CACHE[PROFILE_KEY] : undefined;
 		// 表示名とショートカット名。空文字は除く
-		const names          = [profile?.name, profile?.shortcut_name].filter((value): value is string => typeof value === 'string' && Boolean(value.trim())).map((value) => value.trim());
+		const NAMES            = [PROFILE?.name, PROFILE?.shortcut_name].filter((value): value is string => typeof value === 'string' && Boolean(value.trim())).map((value) => value.trim());
 
-		return [...new Map(names.map((value) => [value.normalize('NFKC').toLowerCase(), value])).values()];
+		return [...new Map(NAMES.map((value) => [value.normalize('NFKC').toLowerCase(), value])).values()];
 	} catch {
 		return [];
 	}
@@ -414,7 +414,7 @@ class RunningAppsMonitor {
 	 * 通知先ウィンドウを設定する
 	 * @param {BrowserWindow | null} window 通知先
 	 */
-	setWindow(window: BrowserWindow | null): void {
+	SetWindow(window: BrowserWindow | null): void {
 		this.window = window;
 	}
 
@@ -423,46 +423,46 @@ class RunningAppsMonitor {
 	 * @param {LauncherApp[]} apps 登録アプリ
 	 * @returns {Promise<void>}
 	 */
-	async updateRegisteredApps(apps: LauncherApp[]): Promise<void> {
+	async UpdateRegisteredApps(apps: LauncherApp[]): Promise<void> {
 		// ----------------------------------------------
 		// ショートカットを読み、監視対象へ解決する
 		// ----------------------------------------------
 		// この更新の世代。完了時に古くなっていれば捨てる
-		const generation     = ++this.updateGeneration;
+		const GENERATION       = ++this.updateGeneration;
 		// 解決開始時刻。ミリ秒
-		const startedAt      = Date.now();
+		const STARTED_AT       = Date.now();
 		// LOCALAPPDATA。未設定は空でエイリアス判定をしない
-		const localAppData   = process.env.LOCALAPPDATA ?? '';
+		const LOCAL_APP_DATA   = process.env.LOCALAPPDATA ?? '';
 		// 小文字パスから読んだショートカット。未読込のキーは無い
-		const shortcutByPath = new Map<string, Awaited<ReturnType<typeof readShortcut>>>();
+		const SHORTCUT_BY_PATH = new Map<string, Awaited<ReturnType<typeof ReadShortcut>>>();
 
 		await Promise.all(
 			apps.map(async (launcherApp) => {
 				// 正規化した登録パス。空なら拡張子も空
-				const registeredPath = normalizeExecutablePath(launcherApp.path);
+				const REGISTERED_PATH = NormalizeExecutablePath(launcherApp.path);
 
 				// ショートカットである
-				if (path.extname(registeredPath).toLowerCase() === '.lnk') {
-					shortcutByPath.set(registeredPath.toLowerCase(), await readShortcut(registeredPath, { failureLogMode: 'once' }));
+				if (PATH.extname(REGISTERED_PATH).toLowerCase() === '.lnk') {
+					SHORTCUT_BY_PATH.set(REGISTERED_PATH.toLowerCase(), await ReadShortcut(REGISTERED_PATH, { failureLogMode: 'once' }));
 				}
 			})
 		);
 
 		// ターゲットが exe でないショートカット。Shell 識別が必要
-		const unresolvedShortcutPaths = [...shortcutByPath.entries()].filter(([, shortcut]) => path.extname(shortcut?.target ?? '').toLowerCase() !== '.exe').map(([shortcutPath]) => shortcutPath);
+		const UNRESOLVED_SHORTCUT_PATHS = [...SHORTCUT_BY_PATH.entries()].filter(([, shortcut]) => PATH.extname(shortcut?.target ?? '').toLowerCase() !== '.exe').map(([shortcutPath]) => shortcutPath);
 		// パスごとの Shell 識別。失敗時は空の Map
-		const shortcutIdentities      = await getShortcutIdentities(unresolvedShortcutPaths);
+		const SHORTCUT_IDENTITIES       = await GetShortcutIdentities(UNRESOLVED_SHORTCUT_PATHS);
 		// 監視対象。exe / lnk 以外は null
-		const resolved                = apps.map((launcherApp): ResolvedRegisteredApp | null => {
+		const RESOLVED                  = apps.map((launcherApp): ResolvedRegisteredApp | null => {
 			// 正規化した登録パス
-			const registeredPath = normalizeExecutablePath(launcherApp.path);
+			const REGISTERED_PATH = NormalizeExecutablePath(launcherApp.path);
 			// 拡張子。小文字
-			const extension      = path.extname(registeredPath).toLowerCase();
+			const EXTENSION       = PATH.extname(REGISTERED_PATH).toLowerCase();
 
 			// 実行ファイルを直接登録している
-			if (extension === '.exe') {
+			if (EXTENSION === '.exe') {
 				// Chromium のプロファイルディレクトリ。引数に無ければ空
-				const profileDirectory = getProfileDirectory(launcherApp.args);
+				const PROFILE_DIRECTORY = GetProfileDirectory(launcherApp.args);
 
 				return {
 					// ランチャー上の ID
@@ -470,38 +470,38 @@ class RunningAppsMonitor {
 					// 表示名
 					name: launcherApp.name,
 					// 比較に使う実行ファイル
-					executablePath: registeredPath,
+					executablePath: REGISTERED_PATH,
 					// WindowsApps のエイリアスならファイル名だけでも一致させてよい
-					allowAliasFileNameFallback: isWindowsAppAliasPath(registeredPath, localAppData),
+					allowAliasFileNameFallback: IsWindowsAppAliasPath(REGISTERED_PATH, LOCAL_APP_DATA),
 					// プロファイルディレクトリ。無ければ空
-					profileDirectory,
+					profileDirectory: PROFILE_DIRECTORY,
 					// タイトル照合用の表示名。対象外ブラウザは空
-					profileNames: getChromiumProfileNames(registeredPath, profileDirectory, localAppData)
+					profileNames: GetChromiumProfileNames(REGISTERED_PATH, PROFILE_DIRECTORY, LOCAL_APP_DATA)
 				};
 			}
 
 			// exe でもショートカットでもない
-			if (extension !== '.lnk') {
+			if (EXTENSION !== '.lnk') {
 				return null;
 			}
 
 			// 先に読んだショートカット。未読込は null
-			const shortcut = shortcutByPath.get(registeredPath.toLowerCase()) ?? null;
+			const SHORTCUT = SHORTCUT_BY_PATH.get(REGISTERED_PATH.toLowerCase()) ?? null;
 			// リンク先。未解決は空
-			const target   = shortcut?.target ?? '';
+			const TARGET   = SHORTCUT?.target ?? '';
 
 			// リンク先が exe である
-			if (path.extname(target).toLowerCase() === '.exe') {
+			if (PATH.extname(TARGET).toLowerCase() === '.exe') {
 				// ショートカット引数。未設定は空
-				const shortcutArgs     = shortcut?.args ?? '';
+				const SHORTCUT_ARGS     = SHORTCUT?.args ?? '';
 				// 引数に含まれるスクリプト。無ければ空
-				const scriptPath       = getScriptPath(target, shortcutArgs);
+				const SCRIPT_PATH       = GetScriptPath(TARGET, SHORTCUT_ARGS);
 				// バッチが起動する exe。読めなければ空
-				const scriptExecutable = getScriptLaunchExecutable(scriptPath);
+				const SCRIPT_EXECUTABLE = GetScriptLaunchExecutable(SCRIPT_PATH);
 				// バッチの exe を優先し、無ければリンク先
-				const executablePath   = scriptExecutable || target;
+				const EXECUTABLE_PATH   = SCRIPT_EXECUTABLE || TARGET;
 				// 引数内のプロファイル。無ければ空
-				const profileDirectory = getProfileDirectory(shortcutArgs);
+				const PROFILE_DIRECTORY = GetProfileDirectory(SHORTCUT_ARGS);
 
 				return {
 					// ランチャー上の ID
@@ -509,22 +509,22 @@ class RunningAppsMonitor {
 					// 表示名
 					name: launcherApp.name,
 					// 比較に使う実行ファイル
-					executablePath,
+					executablePath: EXECUTABLE_PATH,
 					// WindowsApps のエイリアスならファイル名だけでも一致させてよい
-					allowAliasFileNameFallback: isWindowsAppAliasPath(executablePath, localAppData),
+					allowAliasFileNameFallback: IsWindowsAppAliasPath(EXECUTABLE_PATH, LOCAL_APP_DATA),
 					// プロファイルディレクトリ。無ければ空
-					profileDirectory,
+					profileDirectory: PROFILE_DIRECTORY,
 					// タイトル照合用の表示名。対象外ブラウザは空
-					profileNames: getChromiumProfileNames(executablePath, profileDirectory, localAppData),
+					profileNames: GetChromiumProfileNames(EXECUTABLE_PATH, PROFILE_DIRECTORY, LOCAL_APP_DATA),
 					// ショートカットの AUMID。無ければ未設定
-					appUserModelId: shortcut?.appUserModelId || undefined,
+					appUserModelId: SHORTCUT?.appUserModelId || undefined,
 					// スクリプト経由なら登録名、AUMID があればファイル名。どちらも無ければ未設定
-					windowTitle: scriptPath ? launcherApp.name : shortcut?.appUserModelId ? path.basename(registeredPath, path.extname(registeredPath)) : undefined
+					windowTitle: SCRIPT_PATH ? launcherApp.name : SHORTCUT?.appUserModelId ? PATH.basename(REGISTERED_PATH, PATH.extname(REGISTERED_PATH)) : undefined
 				};
 			}
 
 			// Shell 識別。未取得の項目は空
-			const identity          = shortcutIdentities.get(registeredPath.toLowerCase()) ?? {
+			const IDENTITY            = SHORTCUT_IDENTITIES.get(REGISTERED_PATH.toLowerCase()) ?? {
 				// 解析パス。未取得は空
 				targetParsingPath: '',
 				// AppUserModelID。未取得は空
@@ -535,30 +535,30 @@ class RunningAppsMonitor {
 				displayName: ''
 			};
 			// Shell の解析パス。空なら AUMID だけの可能性がある
-			const targetParsingPath = identity.targetParsingPath;
+			const TARGET_PARSING_PATH = IDENTITY.targetParsingPath;
 			// 解決済み exe。無ければ既知フォルダーから組み立てる。それでも無ければ空
-			const parsedExecutable  = identity.resolvedExecutablePath || resolveParsingPathExecutable(targetParsingPath);
+			const PARSED_EXECUTABLE   = IDENTITY.resolvedExecutablePath || ResolveParsingPathExecutable(TARGET_PARSING_PATH);
 
 			// 物理 exe に落とせる
-			if (parsedExecutable) {
+			if (PARSED_EXECUTABLE) {
 				return {
 					// ランチャー上の ID
 					id: launcherApp.id,
 					// 表示名
 					name: launcherApp.name,
 					// 比較に使う実行ファイル
-					executablePath: parsedExecutable,
+					executablePath: PARSED_EXECUTABLE,
 					// WindowsApps のエイリアスならファイル名だけでも一致させてよい
-					allowAliasFileNameFallback: isWindowsAppAliasPath(parsedExecutable, localAppData),
+					allowAliasFileNameFallback: IsWindowsAppAliasPath(PARSED_EXECUTABLE, LOCAL_APP_DATA),
 					// Shell が返した AUMID。無ければ未設定
-					appUserModelId: identity.appUserModelId || undefined,
+					appUserModelId: IDENTITY.appUserModelId || undefined,
 					// Shell の表示名。無ければ登録名
-					windowTitle: identity.displayName || launcherApp.name
+					windowTitle: IDENTITY.displayName || launcherApp.name
 				};
 			}
 
 			// 解析パスも無い
-			if (!targetParsingPath) {
+			if (!TARGET_PARSING_PATH) {
 				return null;
 			}
 
@@ -572,23 +572,23 @@ class RunningAppsMonitor {
 				// パスが空なのでファイル名比較はしない
 				allowAliasFileNameFallback: false,
 				// AUMID。無ければ解析パスを識別子にする
-				appUserModelId: identity.appUserModelId || targetParsingPath,
+				appUserModelId: IDENTITY.appUserModelId || TARGET_PARSING_PATH,
 				// Shell の表示名。無ければ登録名
-				windowTitle: identity.displayName || launcherApp.name
+				windowTitle: IDENTITY.displayName || launcherApp.name
 			};
 		});
 
 		// 新しい登録更新が始まっており、かつこの結果は古い
-		if (generation !== this.updateGeneration) {
+		if (GENERATION !== this.updateGeneration) {
 			return;
 		}
 
-		this.registeredApps = resolved.filter((value): value is ResolvedRegisteredApp => value !== null);
-		logger.info('Running app registrations resolved', {
+		this.registeredApps = RESOLVED.filter((value): value is ResolvedRegisteredApp => value !== null);
+		LOGGER.Info('Running app registrations resolved', {
 			// 解決にかかった時間。単位はミリ秒
-			durationMs: Date.now() - startedAt,
+			durationMs: Date.now() - STARTED_AT,
 			// Shell 識別へ渡したショートカット件数
-			shortcutIdentityCount: unresolvedShortcutPaths.length,
+			shortcutIdentityCount: UNRESOLVED_SHORTCUT_PATHS.length,
 			// 解決後の監視対象
 			apps: this.registeredApps.map((registeredApp) => ({
 				// ランチャー上の ID
@@ -609,24 +609,24 @@ class RunningAppsMonitor {
 				allowAliasFileNameFallback: registeredApp.allowAliasFileNameFallback
 			}))
 		});
-		void this.refresh();
+		void this.Refresh();
 	}
 
 	/** 監視を開始する */
-	start(): void {
+	Start(): void {
 		// すでに監視中、または Windows 以外である
 		if (this.interval || process.platform !== 'win32') {
 			return;
 		}
 
 		this.interval = setInterval(() => {
-			void this.refresh();
+			void this.Refresh();
 		}, POLL_INTERVAL_MS);
-		void this.refresh();
+		void this.Refresh();
 	}
 
 	/** 監視を停止する */
-	stop(): void {
+	Stop(): void {
 		// タイマーが動いている
 		if (this.interval) {
 			clearInterval(this.interval);
@@ -638,12 +638,12 @@ class RunningAppsMonitor {
 	 * 現在の起動中状態を取得する
 	 * @returns {RunningAppsPayload} 起動中ID
 	 */
-	getCurrentPayload(): RunningAppsPayload {
+	GetCurrentPayload(): RunningAppsPayload {
 		return { appIds: [...this.currentAppIds] };
 	}
 
 	/** 即時更新する */
-	async refresh(): Promise<void> {
+	async Refresh(): Promise<void> {
 		// ----------------------------------------------
 		// 列挙して、変化があれば通知する
 		// ----------------------------------------------
@@ -656,26 +656,26 @@ class RunningAppsMonitor {
 
 		try {
 			// 今回見えたタスクバー対象。失敗時は catch へ落ちる
-			const processes = await enumerateTaskbarProcesses();
+			const PROCESSES = await EnumerateTaskbarProcesses();
 			// 登録アプリと一致した ID
-			const nextIds   = matchRunningAppIds(this.registeredApps, processes);
+			const NEXT_IDS  = MatchRunningAppIds(this.registeredApps, PROCESSES);
 
-			this.logDiagnosticSnapshot(processes, nextIds);
+			this.LogDiagnosticSnapshot(PROCESSES, NEXT_IDS);
 
 			// 直前まで失敗が続いていた
 			if (this.consecutiveFailures > 0) {
-				logger.info('Running app monitor recovered', {
+				LOGGER.Info('Running app monitor recovered', {
 					// 回復前の連続失敗回数
 					failures: this.consecutiveFailures
 				});
 			}
 
 			this.consecutiveFailures = 0;
-			this.publishIfChanged(nextIds);
+			this.PublishIfChanged(NEXT_IDS);
 		} catch (error) {
 			this.consecutiveFailures += 1;
 			// 終了コードとシグナルを読むための失敗オブジェクト
-			const failure             = error as Error & {
+			const FAILURE             = error as Error & {
 				code?: string | number;
 				killed?: boolean;
 				signal?: string;
@@ -683,23 +683,23 @@ class RunningAppsMonitor {
 
 			// 初回、または 10 回ごとの失敗である
 			if (this.consecutiveFailures === 1 || this.consecutiveFailures % 10 === 0) {
-				logger.warn('Running app monitor failed', {
+				LOGGER.Warn('Running app monitor failed', {
 					// ここまでの連続失敗回数
 					consecutiveFailures: this.consecutiveFailures,
 					// 失敗理由。Error 以外は文字列化する
 					error: error instanceof Error ? error.message : String(error),
 					// プロセスの終了コード。無ければ空
-					code: failure.code ?? '',
+					code: FAILURE.code ?? '',
 					// タイムアウトなどで殺されたか。不明なら false
-					killed: failure.killed ?? false,
+					killed: FAILURE.killed ?? false,
 					// 終了シグナル。無ければ空
-					signal: failure.signal ?? ''
+					signal: FAILURE.signal ?? ''
 				});
 			}
 
 			// 3 回以上続いたので起動中表示を空にする
 			if (this.consecutiveFailures >= 3) {
-				this.publishIfChanged([]);
+				this.PublishIfChanged([]);
 			}
 		} finally {
 			this.inFlight = false;
@@ -711,33 +711,33 @@ class RunningAppsMonitor {
 	 * @param {TaskbarAppProcess[]} processes タスクバー対象プロセス
 	 * @param {string[]} matchedAppIds 一致した登録アプリID
 	 */
-	private logDiagnosticSnapshot(processes: TaskbarAppProcess[], matchedAppIds: string[]): void {
+	private LogDiagnosticSnapshot(processes: TaskbarAppProcess[], matchedAppIds: string[]): void {
 		// 登録アプリの実行ファイル名。空名は除く
-		const executableNames                       = new Set(this.registeredApps.map((registeredApp) => path.win32.basename(registeredApp.executablePath).toLowerCase()).filter(Boolean));
+		const EXECUTABLE_NAMES                       = new Set(this.registeredApps.map((registeredApp) => PATH.win32.basename(registeredApp.executablePath).toLowerCase()).filter(Boolean));
 		// 登録アプリの AUMID。未設定は除く
-		const appUserModelIds                       = new Set(this.registeredApps.map((registeredApp) => registeredApp.appUserModelId?.toLowerCase() ?? '').filter(Boolean));
+		const APP_USER_MODEL_IDS                     = new Set(this.registeredApps.map((registeredApp) => registeredApp.appUserModelId?.toLowerCase() ?? '').filter(Boolean));
 		// 登録アプリの照合タイトル。未設定は除く
-		const windowTitles                          = this.registeredApps.map((registeredApp) => registeredApp.windowTitle?.normalize('NFKC').toLowerCase() ?? '').filter(Boolean);
+		const WINDOW_TITLES                          = this.registeredApps.map((registeredApp) => registeredApp.windowTitle?.normalize('NFKC').toLowerCase() ?? '').filter(Boolean);
 		// 登録アプリと関係がありそうなウィンドウ。無ければ空
-		const candidateWindows: TaskbarAppProcess[] = [];
+		const CANDIDATE_WINDOWS: TaskbarAppProcess[] = [];
 		// それ以外のウィンドウ。無ければ空
-		const otherWindows: TaskbarAppProcess[]     = [];
+		const OTHER_WINDOWS: TaskbarAppProcess[]     = [];
 
-		for (const processInfo of processes) {
+		for (const PROCESS_INFO of processes) {
 			// 比較用の実行ファイル名。小文字
-			const executableName = path.win32.basename(processInfo.executablePath).toLowerCase();
+			const EXECUTABLE_NAME   = PATH.win32.basename(PROCESS_INFO.executablePath).toLowerCase();
 			// 比較用の AUMID。小文字
-			const appUserModelId = processInfo.appUserModelId.toLowerCase();
+			const APP_USER_MODEL_ID = PROCESS_INFO.appUserModelId.toLowerCase();
 			// 比較用のウィンドウタイトル
-			const windowTitle    = processInfo.windowTitle.normalize('NFKC').toLowerCase();
+			const WINDOW_TITLE      = PROCESS_INFO.windowTitle.normalize('NFKC').toLowerCase();
 			// ファイル名、AUMID、タイトルのどれかが登録と重なる
-			const isCandidate    = executableNames.has(executableName) || appUserModelIds.has(appUserModelId) || windowTitles.some((title) => windowTitle.includes(title));
+			const IS_CANDIDATE      = EXECUTABLE_NAMES.has(EXECUTABLE_NAME) || APP_USER_MODEL_IDS.has(APP_USER_MODEL_ID) || WINDOW_TITLES.some((title) => WINDOW_TITLE.includes(title));
 
-			(isCandidate ? candidateWindows : otherWindows).push(processInfo);
+			(IS_CANDIDATE ? CANDIDATE_WINDOWS : OTHER_WINDOWS).push(PROCESS_INFO);
 		}
 
 		// 候補ウィンドウのログ用フィールド
-		const windows               = candidateWindows.map((processInfo) => ({
+		const WINDOWS                 = CANDIDATE_WINDOWS.map((processInfo) => ({
 			// プロセス ID
 			pid: processInfo.pid,
 			// プロセス名
@@ -745,14 +745,14 @@ class RunningAppsMonitor {
 			// 実行ファイル
 			executablePath: processInfo.executablePath,
 			// コマンドラインのプロファイル。無ければ空
-			profileDirectory: getProfileDirectory(processInfo.commandLine),
+			profileDirectory: GetProfileDirectory(processInfo.commandLine),
 			// ウィンドウタイトル
 			windowTitle: processInfo.windowTitle,
 			// AppUserModelID
 			appUserModelId: processInfo.appUserModelId
 		}));
 		// 候補以外の識別情報。件数を抑えるため項目を減らす
-		const otherWindowIdentities = otherWindows.map((processInfo) => ({
+		const OTHER_WINDOW_IDENTITIES = OTHER_WINDOWS.map((processInfo) => ({
 			// プロセス ID
 			pid: processInfo.pid,
 			// プロセス名
@@ -763,19 +763,19 @@ class RunningAppsMonitor {
 			appUserModelId: processInfo.appUserModelId
 		}));
 		// 前回と比べる診断内容。同じならログしない
-		const signature             = JSON.stringify({ windows, otherWindowIdentities, matchedAppIds });
+		const SIGNATURE               = JSON.stringify({ windows: WINDOWS, otherWindowIdentities: OTHER_WINDOW_IDENTITIES, matchedAppIds });
 
 		// 前回ログした内容と同一である
-		if (signature === this.lastDiagnosticSignature) {
+		if (SIGNATURE === this.lastDiagnosticSignature) {
 			return;
 		}
 
-		this.lastDiagnosticSignature = signature;
-		logger.info('Running app diagnostic snapshot', {
+		this.lastDiagnosticSignature = SIGNATURE;
+		LOGGER.Info('Running app diagnostic snapshot', {
 			// 登録アプリに近いウィンドウ
-			windows,
+			windows: WINDOWS,
 			// それ以外のウィンドウ
-			otherWindowIdentities,
+			otherWindowIdentities: OTHER_WINDOW_IDENTITIES,
 			// 今回一致した登録アプリ ID
 			matchedAppIds
 		});
@@ -785,9 +785,9 @@ class RunningAppsMonitor {
 	 * 変化時だけRendererへ通知する
 	 * @param {string[]} nextIds 次のID集合
 	 */
-	private publishIfChanged(nextIds: string[]): void {
+	private PublishIfChanged(nextIds: string[]): void {
 		// 前回通知した ID と同じである
-		if (areSameAppIds(this.currentAppIds, nextIds)) {
+		if (AreSameAppIds(this.currentAppIds, nextIds)) {
 			return;
 		}
 
@@ -795,10 +795,10 @@ class RunningAppsMonitor {
 
 		// 通知先があり、かつ破棄されていない
 		if (this.window && !this.window.isDestroyed()) {
-			this.window.webContents.send('running-apps:changed', this.getCurrentPayload());
+			this.window.webContents.send('running-apps:changed', this.GetCurrentPayload());
 		}
 	}
 }
 
 /** 起動中アプリ監視の唯一のインスタンス */
-export const runningAppsMonitor = new RunningAppsMonitor();
+export const RUNNING_APPS_MONITOR = new RunningAppsMonitor();

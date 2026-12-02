@@ -1,18 +1,18 @@
-// @ts-check
 /**
  * このリポジトリの JavaScript と TypeScript の ESLint ルールを定義する
  * HTML と CSS の整形は scripts/format-renderer-assets.mjs が行う
  * @file
  */
+// @ts-check
 
-import globals from 'globals';
-import js from '@eslint/js';
-import jsdoc from 'eslint-plugin-jsdoc';
-import alignAssignments from '@tms/eslint-plugin-align-assignments';
-import tseslint from 'typescript-eslint';
+import GLOBALS from 'globals';
+import JS from '@eslint/js';
+import JSDOC from 'eslint-plugin-jsdoc';
+import ALIGN_ASSIGNMENTS from '@tms/eslint-plugin-align-assignments';
+import TSESLINT from 'typescript-eslint';
 
 /** @type {import('eslint').Linter.RulesRecord} */
-const baseRules = {
+const BASE_RULES = {
 	'no-var': 'error',
 	eqeqeq: ['error', 'always'],
 	'dot-location': ['error', 'property'],
@@ -84,18 +84,18 @@ export default [
 			ecmaVersion: 2022,
 			sourceType: 'module',
 			globals: {
-				...globals.browser,
-				...globals.node,
+				...GLOBALS.browser,
+				...GLOBALS.node,
 				launcherApi: 'readonly'
 			}
 		},
 		plugins: {
-			jsdoc: jsdoc,
-			'align-assignments': alignAssignments
+			jsdoc: JSDOC,
+			'align-assignments': ALIGN_ASSIGNMENTS
 		},
 		rules: {
-			...js.configs.recommended.rules,
-			...baseRules,
+			...JS.configs.recommended.rules,
+			...BASE_RULES,
 			strict: ['warn', 'global']
 		}
 	},
@@ -104,7 +104,7 @@ export default [
 		languageOptions: {
 			sourceType: 'script',
 			globals: {
-				...globals.browser,
+				...GLOBALS.browser,
 				launcherApi: 'readonly'
 			}
 		}
@@ -114,7 +114,7 @@ export default [
 		languageOptions: {
 			sourceType: 'script',
 			globals: {
-				...globals.browser,
+				...GLOBALS.browser,
 				launcherApi: 'readonly',
 				TMS_AL_COMMON: 'readonly',
 				TMS_AL: 'readonly'
@@ -127,7 +127,7 @@ export default [
 			'align-assignments/align-assignments': 'off'
 		}
 	},
-	...tseslint.configs.recommended.map((config) => ({
+	...TSESLINT.configs.recommended.map((config) => ({
 		...config,
 		files: ['src/main/**/*.ts', 'src/preload/**/*.ts']
 	})),
@@ -136,14 +136,14 @@ export default [
 		languageOptions: {
 			ecmaVersion: 2022,
 			sourceType: 'module',
-			globals: globals.node
+			globals: GLOBALS.node
 		},
 		plugins: {
-			jsdoc: jsdoc,
-			'align-assignments': alignAssignments
+			jsdoc: JSDOC,
+			'align-assignments': ALIGN_ASSIGNMENTS
 		},
 		rules: {
-			...baseRules,
+			...BASE_RULES,
 			'@typescript-eslint/no-require-imports': 'off',
 			'no-undef': 'off',
 			'no-unused-vars': 'off',

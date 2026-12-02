@@ -4,7 +4,7 @@
  * @file
  */
 import { execFile } from 'node:child_process';
-import path from 'node:path';
+import PATH from 'node:path';
 
 /** 管理者権限チェックコマンド */
 const ADMIN_CHECK_COMMAND = ['$identity = [Security.Principal.WindowsIdentity]::GetCurrent()', '$principal = [Security.Principal.WindowsPrincipal]::new($identity)', '$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)'].join('; ');
@@ -16,11 +16,11 @@ let administratorPromise: Promise<boolean> | null = null;
  * Windows PowerShell のパスを解決する
  * @returns {string} powershell.exe パス
  */
-function resolveWindowsPowerShellPath(): string {
+function ResolveWindowsPowerShellPath(): string {
 	// SystemRoot が未設定のときは C:\Windows。単位はディレクトリパス
-	const systemRoot = process.env.SystemRoot ?? 'C:\\Windows';
+	const SYSTEM_ROOT = process.env.SystemRoot ?? 'C:\\Windows';
 
-	return path.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+	return PATH.join(SYSTEM_ROOT, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 }
 
 /**
@@ -28,7 +28,7 @@ function resolveWindowsPowerShellPath(): string {
  * @param {string} stdout 標準出力
  * @returns {boolean} true 出力なら true
  */
-function parsePowerShellBoolean(stdout: string): boolean {
+function ParsePowerShellBoolean(stdout: string): boolean {
 	return stdout.trim().toLowerCase() === 'true';
 }
 
@@ -36,21 +36,21 @@ function parsePowerShellBoolean(stdout: string): boolean {
  * 現在のプロセスが管理者権限で実行されているかを判定する
  * @returns {Promise<boolean>} 管理者権限なら true
  */
-export function isAdministrator(): Promise<boolean> {
-	// ----------------------------------------------
+export function IsAdministrator(): Promise<boolean> {
+	// ---------------------------------------------------
 	// win32 以外は管理者になれない。判定コマンドは起動しない
-	// ----------------------------------------------
+	// ---------------------------------------------------
 	if (process.platform !== 'win32') {
 		return Promise.resolve(false);
 	}
 
-	// ----------------------------------------------
+	// ---------------------------------------------------
 	// 未取得のときだけ PowerShell を実行し、同じ Promise を使い回す
-	// ----------------------------------------------
+	// ---------------------------------------------------
 	if (!administratorPromise) {
 		administratorPromise = new Promise((resolve) => {
 			execFile(
-				resolveWindowsPowerShellPath(),
+				ResolveWindowsPowerShellPath(),
 				['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ADMIN_CHECK_COMMAND],
 				{
 					// 応答待ちの上限。単位は ms。超過は error になり非管理者
@@ -65,7 +65,7 @@ export function isAdministrator(): Promise<boolean> {
 						return;
 					}
 
-					resolve(parsePowerShellBoolean(stdout));
+					resolve(ParsePowerShellBoolean(stdout));
 				}
 			);
 		});

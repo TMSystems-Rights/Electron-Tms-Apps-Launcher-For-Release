@@ -3,20 +3,20 @@
  * ウィンドウ参照は setMainWindow で受け取り、このファイルはウィンドウを生成しない
  * @file
  */
-import path from 'node:path';
+import PATH from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, systemPreferences } from 'electron';
-import { isAdministrator } from './admin';
-import { launchApp } from './launcher';
-import { logger } from './logger';
-import { getIconDataUrl, isValidExecutablePath, pathExists, resolveAppName } from './native';
-import { getCachedData, getConfigInfo, getDefaultSettings, loadLauncherData, migrateDataDir, persistCurrentWindowSize, saveLauncherData } from './store';
-import { isPortableRuntime } from './portable-runtime';
+import { IsAdministrator } from './admin';
+import { LaunchApp } from './launcher';
+import { LOGGER } from './logger';
+import { GetIconDataUrl, IsValidExecutablePath, PathExists, ResolveAppName } from './native';
+import { GetCachedData, GetConfigInfo, GetDefaultSettings, LoadLauncherData, MigrateDataDir, PersistCurrentWindowSize, SaveLauncherData } from './store';
+import { IsPortableRuntime } from './portable-runtime';
 import type { AppContextMenuAction, LauncherData, LaunchAppPayload } from './types';
 import type { LogLevel } from './logger';
-import { applyTitleBarOverlay, clampWindowSize, getMinWindowWidthForPaneCount, getWindowSizeLimits, MIN_WINDOW_HEIGHT, resolveWindowChromeColors } from './window';
+import { ApplyTitleBarOverlay, ClampWindowSize, GetMinWindowWidthForPaneCount, GetWindowSizeLimits, MIN_WINDOW_HEIGHT, ResolveWindowChromeColors } from './window';
 import type { PaneCount } from './types';
-import { checkForUpdatesManual } from './updater';
-import { runningAppsMonitor } from './running-apps';
+import { CheckForUpdatesManual } from './updater';
+import { RUNNING_APPS_MONITOR } from './running-apps';
 
 /** メインウィンドウ参照 */
 let mainWindow: BrowserWindow | null = null;
@@ -25,7 +25,7 @@ let mainWindow: BrowserWindow | null = null;
  * メインウィンドウ参照を設定する
  * @param {BrowserWindow | null} win ウィンドウ
  */
-export function setMainWindow(win: BrowserWindow | null): void {
+export function SetMainWindow(win: BrowserWindow | null): void {
 	mainWindow = win;
 }
 
@@ -33,7 +33,7 @@ export function setMainWindow(win: BrowserWindow | null): void {
  * テーマ設定を nativeTheme に反映する
  * @param {'system' | 'dark' | 'light'} appearance 外観設定
  */
-function applyAppearance(appearance: 'system' | 'dark' | 'light'): void {
+function ApplyAppearance(appearance: 'system' | 'dark' | 'light'): void {
 	// OS のアプリモードに追従する
 	if (appearance === 'system') {
 		nativeTheme.themeSource = 'system';
@@ -47,20 +47,20 @@ function applyAppearance(appearance: 'system' | 'dark' | 'light'): void {
  * 現在の外観設定を取得する
  * @returns {'system' | 'dark' | 'light'} 外観設定
  */
-function getCurrentAppearance(): 'system' | 'dark' | 'light' {
-	return getCachedData()?.settings.appearance ?? 'system';
+function GetCurrentAppearance(): 'system' | 'dark' | 'light' {
+	return GetCachedData()?.settings.appearance ?? 'system';
 }
 
 /**
  * ウィンドウクローム色変更を UI へ通知する
  */
-function syncWindowChromeColors(): void {
+function SyncWindowChromeColors(): void {
 	// 保存済みの外観。未保存のときは system
-	const appearance = getCurrentAppearance();
+	const APPEARANCE = GetCurrentAppearance();
 
 	// メインウィンドウが生成済みである
 	if (mainWindow) {
-		applyTitleBarOverlay(mainWindow, appearance);
+		ApplyTitleBarOverlay(mainWindow, APPEARANCE);
 	}
 
 	mainWindow?.webContents.send('theme:updated');
@@ -69,7 +69,7 @@ function syncWindowChromeColors(): void {
 /**
  * IPC ハンドラを登録する
  */
-export function registerIpcHandlers(): void {
+export function RegisterIpcHandlers(): void {
 	// ----------------------------------------------
 	// バージョンと更新確認
 	// ----------------------------------------------
@@ -78,34 +78,34 @@ export function registerIpcHandlers(): void {
 	});
 
 	ipcMain.handle('app:isAdministrator', () => {
-		return isAdministrator();
+		return IsAdministrator();
 	});
 
 	ipcMain.handle('update:check', () => {
-		return checkForUpdatesManual();
+		return CheckForUpdatesManual();
 	});
 
 	// ----------------------------------------------
 	// ランチャーデータの読み書き
 	// ----------------------------------------------
 	ipcMain.handle('data:load', () => {
-		return loadLauncherData();
+		return LoadLauncherData();
 	});
 
 	ipcMain.handle('data:save', (_event, data: LauncherData) => {
 		// 保存の成否。失敗時は success が false
-		const result = saveLauncherData(data);
+		const RESULT = SaveLauncherData(data);
 
 		// 保存に成功し、かつアプリ一覧が配列である。どちらか欠けると監視対象は更新しない
-		if (result.success && Array.isArray(data?.apps)) {
-			void runningAppsMonitor.updateRegisteredApps(data.apps);
+		if (RESULT.success && Array.isArray(data?.apps)) {
+			void RUNNING_APPS_MONITOR.UpdateRegisteredApps(data.apps);
 		}
 
-		return result;
+		return RESULT;
 	});
 
 	ipcMain.handle('data:getCached', () => {
-		return getCachedData();
+		return GetCachedData();
 	});
 
 	// ----------------------------------------------
@@ -117,7 +117,7 @@ export function registerIpcHandlers(): void {
 			return null;
 		}
 
-		return getIconDataUrl(filePath);
+		return GetIconDataUrl(filePath);
 	});
 
 	ipcMain.handle('native:resolveAppName', async (_event, filePath: string) => {
@@ -126,15 +126,15 @@ export function registerIpcHandlers(): void {
 			return '';
 		}
 
-		return resolveAppName(filePath);
+		return ResolveAppName(filePath);
 	});
 
 	ipcMain.handle('native:pathExists', (_event, filePath: string) => {
-		return pathExists(filePath);
+		return PathExists(filePath);
 	});
 
 	ipcMain.handle('native:isValidExecutablePath', (_event, filePath: string) => {
-		return isValidExecutablePath(filePath);
+		return IsValidExecutablePath(filePath);
 	});
 
 	// ----------------------------------------------
@@ -147,7 +147,7 @@ export function registerIpcHandlers(): void {
 		}
 
 		// ユーザーが選んだパス。キャンセル時は canceled が true
-		const result = await dialog.showOpenDialog(mainWindow, {
+		const RESULT = await dialog.showOpenDialog(mainWindow, {
 			// ダイアログタイトル
 			title: '実行ファイルを選択',
 			// ファイルのみ選べる。フォルダは選べない
@@ -160,11 +160,11 @@ export function registerIpcHandlers(): void {
 		});
 
 		// キャンセルされた、または選択パスが 0 件である
-		if (result.canceled || result.filePaths.length === 0) {
+		if (RESULT.canceled || RESULT.filePaths.length === 0) {
 			return null;
 		}
 
-		return result.filePaths[0];
+		return RESULT.filePaths[0];
 	});
 
 	ipcMain.handle('dialog:openImage', async () => {
@@ -174,7 +174,7 @@ export function registerIpcHandlers(): void {
 		}
 
 		// ユーザーが選んだ画像パス。キャンセル時は canceled が true
-		const result = await dialog.showOpenDialog(mainWindow, {
+		const RESULT = await dialog.showOpenDialog(mainWindow, {
 			// ダイアログタイトル
 			title: 'アイコン画像を選択',
 			// ファイルのみ選べる
@@ -187,11 +187,11 @@ export function registerIpcHandlers(): void {
 		});
 
 		// キャンセルされた、または選択パスが 0 件である
-		if (result.canceled || result.filePaths.length === 0) {
+		if (RESULT.canceled || RESULT.filePaths.length === 0) {
 			return null;
 		}
 
-		return result.filePaths[0];
+		return RESULT.filePaths[0];
 	});
 
 	ipcMain.handle('dialog:openDirectory', async () => {
@@ -201,7 +201,7 @@ export function registerIpcHandlers(): void {
 		}
 
 		// ユーザーが選んだフォルダ。キャンセル時は canceled が true
-		const result = await dialog.showOpenDialog(mainWindow, {
+		const RESULT = await dialog.showOpenDialog(mainWindow, {
 			// ダイアログタイトル
 			title: 'フォルダを選択',
 			// フォルダ選択。無ければ作成できる
@@ -209,11 +209,11 @@ export function registerIpcHandlers(): void {
 		});
 
 		// キャンセルされた、または選択パスが 0 件である
-		if (result.canceled || result.filePaths.length === 0) {
+		if (RESULT.canceled || RESULT.filePaths.length === 0) {
 			return null;
 		}
 
-		return result.filePaths[0];
+		return RESULT.filePaths[0];
 	});
 
 	// ----------------------------------------------
@@ -225,15 +225,15 @@ export function registerIpcHandlers(): void {
 			return { success: false, error: 'Main window is not available' };
 		}
 
-		return launchApp(mainWindow, payload.path, payload.args ?? '', payload.workingDir ?? '', payload.launchBehavior ?? 'stay', payload.name ?? '', payload.runAsAdmin === true);
+		return LaunchApp(mainWindow, payload.path, payload.args ?? '', payload.workingDir ?? '', payload.launchBehavior ?? 'stay', payload.name ?? '', payload.runAsAdmin === true);
 	});
 
 	ipcMain.handle('app:showContextMenu', async (event): Promise<AppContextMenuAction | null> => {
 		// メニューを出すウィンドウ。送信元が取れなければメインウィンドウ
-		const win = BrowserWindow.fromWebContents(event.sender) ?? mainWindow;
+		const WIN = BrowserWindow.fromWebContents(event.sender) ?? mainWindow;
 
 		// ウィンドウが無い、または破棄済みである
-		if (!win || win.isDestroyed()) {
+		if (!WIN || WIN.isDestroyed()) {
 			return null;
 		}
 
@@ -245,7 +245,7 @@ export function registerIpcHandlers(): void {
 			 * メニュー選択を一度だけ返す
 			 * @param {AppContextMenuAction | null} action 選択アクション
 			 */
-			const complete = (action: AppContextMenuAction | null) => {
+			const COMPLETE = (action: AppContextMenuAction | null) => {
 				// すでに結果を返している
 				if (resolved) {
 					return;
@@ -256,12 +256,12 @@ export function registerIpcHandlers(): void {
 			};
 
 			// 行に対する操作メニュー
-			const menu = Menu.buildFromTemplate([
+			const MENU = Menu.buildFromTemplate([
 				{
 					// 通常起動
 					label: '起動',
 					// 起動を選んだことを一度だけ返す
-					click: complete.bind(null, 'launch')
+					click: COMPLETE.bind(null, 'launch')
 				},
 				{
 					// 管理者権限での起動
@@ -271,28 +271,28 @@ export function registerIpcHandlers(): void {
 					// キーボードでの管理者起動
 					accelerator: 'Ctrl+Shift+Enter',
 					// 管理者起動を選んだことを一度だけ返す
-					click: complete.bind(null, 'runAsAdmin')
+					click: COMPLETE.bind(null, 'runAsAdmin')
 				},
 				{ type: 'separator' },
 				{
 					// 登録内容の編集
 					label: '編集',
 					// 編集を選んだことを一度だけ返す
-					click: complete.bind(null, 'edit')
+					click: COMPLETE.bind(null, 'edit')
 				},
 				{
 					// 登録の削除
 					label: '削除',
 					// 削除を選んだことを一度だけ返す
-					click: complete.bind(null, 'delete')
+					click: COMPLETE.bind(null, 'delete')
 				}
 			]);
 
-			menu.popup({
+			MENU.popup({
 				// メニューを付けるウィンドウ
-				window: win,
+				window: WIN,
 				// 項目を選ばず閉じたときは未選択
-				callback: complete.bind(null, null)
+				callback: COMPLETE.bind(null, null)
 			});
 		});
 	});
@@ -301,11 +301,11 @@ export function registerIpcHandlers(): void {
 	// テーマ
 	// ----------------------------------------------
 	ipcMain.handle('theme:apply', (_event, appearance: 'system' | 'dark' | 'light') => {
-		applyAppearance(appearance);
+		ApplyAppearance(appearance);
 
 		// メインウィンドウがあるときだけタイトルバー色を合わせる
 		if (mainWindow) {
-			applyTitleBarOverlay(mainWindow, appearance);
+			ApplyTitleBarOverlay(mainWindow, appearance);
 		}
 
 		return nativeTheme.shouldUseDarkColors;
@@ -316,23 +316,23 @@ export function registerIpcHandlers(): void {
 	});
 
 	ipcMain.handle('theme:getWindowChromeColors', () => {
-		return resolveWindowChromeColors(getCurrentAppearance());
+		return ResolveWindowChromeColors(GetCurrentAppearance());
 	});
 
 	// ----------------------------------------------
 	// 保存先と起動中アプリ
 	// ----------------------------------------------
 	ipcMain.handle('config:get', () => {
-		return getConfigInfo();
+		return GetConfigInfo();
 	});
 
 	ipcMain.handle('config:getDefaultSettings', () => {
-		return getDefaultSettings();
+		return GetDefaultSettings();
 	});
 
 	ipcMain.handle('config:migrateDataDir', (_event, newDir: string) => {
 		// ポータブル実行では保存先を固定している
-		if (isPortableRuntime()) {
+		if (IsPortableRuntime()) {
 			return {
 				// 移行しない
 				success: false,
@@ -352,24 +352,24 @@ export function registerIpcHandlers(): void {
 		}
 
 		// 移行の成否。失敗時は success が false
-		const result = migrateDataDir(newDir);
+		const RESULT = MigrateDataDir(newDir);
 
 		// 移行に成功した
-		if (result.success) {
+		if (RESULT.success) {
 			// 移行後のキャッシュ。未読込なら null
-			const data = getCachedData();
+			const DATA = GetCachedData();
 
 			// キャッシュが存在する
-			if (data) {
-				void runningAppsMonitor.updateRegisteredApps(data.apps);
+			if (DATA) {
+				void RUNNING_APPS_MONITOR.UpdateRegisteredApps(DATA.apps);
 			}
 		}
 
-		return result;
+		return RESULT;
 	});
 
 	ipcMain.handle('running-apps:getCurrent', () => {
-		return runningAppsMonitor.getCurrentPayload();
+		return RUNNING_APPS_MONITOR.GetCurrentPayload();
 	});
 
 	// ----------------------------------------------
@@ -377,9 +377,9 @@ export function registerIpcHandlers(): void {
 	// ----------------------------------------------
 	ipcMain.handle('window:getLimits', (_event, paneCount?: number) => {
 		// 2 または 3 以外は 1 ペインとして下限を決める
-		const count = paneCount === 2 || paneCount === 3 ? paneCount : 1;
+		const COUNT = paneCount === 2 || paneCount === 3 ? paneCount : 1;
 
-		return getWindowSizeLimits(mainWindow, count);
+		return GetWindowSizeLimits(mainWindow, COUNT);
 	});
 
 	ipcMain.handle('window:getSize', () => {
@@ -389,9 +389,9 @@ export function registerIpcHandlers(): void {
 		}
 
 		// 現在の幅と高さ。単位は px
-		const [width, height] = mainWindow.getSize();
+		const [WIDTH, HEIGHT] = mainWindow.getSize();
 
-		return { width, height };
+		return { width: WIDTH, height: HEIGHT };
 	});
 
 	ipcMain.handle('window:setSize', (_event, width: number, height: number) => {
@@ -401,14 +401,14 @@ export function registerIpcHandlers(): void {
 		}
 
 		// 保存済みペイン数。未保存は 1
-		const paneCount = getCachedData()?.settings.paneCount ?? 1;
+		const PANE_COUNT = GetCachedData()?.settings.paneCount ?? 1;
 		// 作業領域に収まる幅と高さの範囲。単位は px
-		const limits    = getWindowSizeLimits(mainWindow, paneCount);
+		const LIMITS     = GetWindowSizeLimits(mainWindow, PANE_COUNT);
 		// 下限と上限へ丸めたサイズ。単位は px
-		const size      = clampWindowSize(Number(width), Number(height), limits);
-		mainWindow.setSize(size.width, size.height);
+		const SIZE       = ClampWindowSize(Number(width), Number(height), LIMITS);
+		mainWindow.setSize(SIZE.width, SIZE.height);
 
-		return size;
+		return SIZE;
 	});
 
 	ipcMain.handle('window:applyLayoutSettings', (_event, paneCount: number) => {
@@ -418,40 +418,40 @@ export function registerIpcHandlers(): void {
 		}
 
 		// 2 または 3 以外は 1 ペイン。型は PaneCount
-		const count    = paneCount === 2 || paneCount === 3 ? (paneCount as PaneCount) : 1;
+		const COUNT     = paneCount === 2 || paneCount === 3 ? (paneCount as PaneCount) : 1;
 		// そのペイン数で狭くしない幅。単位は px
-		const minWidth = getMinWindowWidthForPaneCount(count);
+		const MIN_WIDTH = GetMinWindowWidthForPaneCount(COUNT);
 
-		mainWindow.setMinimumSize(minWidth, MIN_WINDOW_HEIGHT);
+		mainWindow.setMinimumSize(MIN_WIDTH, MIN_WINDOW_HEIGHT);
 
 		// 適用前の幅と高さ。単位は px
-		const [currentWidth, currentHeight] = mainWindow.getSize();
+		const [CURRENT_WIDTH, CURRENT_HEIGHT] = mainWindow.getSize();
 
 		// 現在幅が新しい下限を下回っている
-		if (currentWidth < minWidth) {
+		if (CURRENT_WIDTH < MIN_WIDTH) {
 			// 作業領域まで含めたサイズ範囲。単位は px
-			const limits = getWindowSizeLimits(mainWindow, count);
+			const LIMITS = GetWindowSizeLimits(mainWindow, COUNT);
 			// 下限幅へ広げ、高さも範囲内へ丸めたサイズ。単位は px
-			const size   = clampWindowSize(minWidth, currentHeight, limits);
-			mainWindow.setSize(size.width, size.height);
+			const SIZE   = ClampWindowSize(MIN_WIDTH, CURRENT_HEIGHT, LIMITS);
+			mainWindow.setSize(SIZE.width, SIZE.height);
 
 			return {
 				// 適用した最小幅。単位は px
-				minWidth,
+				minWidth: MIN_WIDTH,
 				// 丸め後の幅。単位は px
-				width: size.width,
+				width: SIZE.width,
 				// 丸め後の高さ。単位は px
-				height: size.height
+				height: SIZE.height
 			};
 		}
 
 		return {
 			// 適用した最小幅。単位は px
-			minWidth,
+			minWidth: MIN_WIDTH,
 			// 変更していない幅。単位は px
-			width: currentWidth,
+			width: CURRENT_WIDTH,
 			// 変更していない高さ。単位は px
-			height: currentHeight
+			height: CURRENT_HEIGHT
 		};
 	});
 
@@ -464,45 +464,45 @@ export function registerIpcHandlers(): void {
 			return;
 		}
 
-		persistCurrentWindowSize(mainWindow);
+		PersistCurrentWindowSize(mainWindow);
 		mainWindow.destroy();
 	});
 
 	nativeTheme.on('updated', () => {
 		// 保存済みの外観。未保存は system
-		const appearance = getCachedData()?.settings.appearance ?? 'system';
+		const APPEARANCE = GetCachedData()?.settings.appearance ?? 'system';
 
 		// OS 追従中であり、かつウィンドウが存在する
-		if (appearance === 'system' && mainWindow) {
-			applyTitleBarOverlay(mainWindow, 'system');
+		if (APPEARANCE === 'system' && mainWindow) {
+			ApplyTitleBarOverlay(mainWindow, 'system');
 		}
 
 		mainWindow?.webContents.send('theme:updated');
 	});
 
 	systemPreferences.on('accent-color-changed', () => {
-		syncWindowChromeColors();
+		SyncWindowChromeColors();
 	});
 
 	systemPreferences.on('color-changed', () => {
-		syncWindowChromeColors();
+		SyncWindowChromeColors();
 	});
 
 	// ----------------------------------------------
 	// レンダラーからのログ
 	// ----------------------------------------------
 	ipcMain.on('log:write', (_event, payload: { level: LogLevel; message: string; context?: Record<string, unknown> }) => {
-		logger.fromRenderer(payload.level, payload.message, payload.context);
+		LOGGER.FromRenderer(payload.level, payload.message, payload.context);
 	});
 
-	logger.info('IPC handlers registered');
+	LOGGER.Info('IPC handlers registered');
 }
 
 /**
  * ウィンドウのセキュリティ設定を適用する
  * @param {BrowserWindow} win ウィンドウ
  */
-export function attachWindowSecurityHandlers(win: BrowserWindow): void {
+export function AttachWindowSecurityHandlers(win: BrowserWindow): void {
 	// ----------------------------------------------
 	// 新しいウィンドウを開かせない
 	// ----------------------------------------------
@@ -513,10 +513,10 @@ export function attachWindowSecurityHandlers(win: BrowserWindow): void {
 	// ----------------------------------------------
 	win.webContents.on('will-navigate', (event, url) => {
 		// 今開いているページ URL。遷移先との比較に使う
-		const currentFile = win.webContents.getURL();
+		const CURRENT_FILE = win.webContents.getURL();
 
 		// 現在のページと異なり、かつ file:// 以外への遷移である
-		if (url !== currentFile && !url.startsWith('file://')) {
+		if (url !== CURRENT_FILE && !url.startsWith('file://')) {
 			event.preventDefault();
 		}
 	});
@@ -526,14 +526,14 @@ export function attachWindowSecurityHandlers(win: BrowserWindow): void {
  * preload スクリプトの絶対パス
  * @returns {string} preload パス
  */
-export function getPreloadPath(): string {
-	return path.join(__dirname, '..', 'preload', 'preload.js');
+export function GetPreloadPath(): string {
+	return PATH.join(__dirname, '..', 'preload', 'preload.js');
 }
 
 /**
  * renderer/index.html の絶対パス
  * @returns {string} HTML パス
  */
-export function getRendererIndexPath(): string {
-	return path.join(__dirname, '..', 'renderer', 'index.html');
+export function GetRendererIndexPath(): string {
+	return PATH.join(__dirname, '..', 'renderer', 'index.html');
 }

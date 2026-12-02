@@ -55,14 +55,14 @@ const TMS_AL_COMMON = {
 		 */
 		TruncatePath: function (filePath, maxLength) {
 			// 省略後の最大文字数。引数が未指定のときは 40
-			const limit = maxLength ?? 40;
+			const LIMIT = maxLength ?? 40;
 
 			// パスが空、または文字数が上限以内なら省略しない。どちらか一方で元の文字列を返す
-			if (TMS_AL_COMMON.Funcs.IsEmpty(filePath) || filePath.length <= limit) {
+			if (TMS_AL_COMMON.Funcs.IsEmpty(filePath) || filePath.length <= LIMIT) {
 				return filePath;
 			}
 
-			return `…${filePath.slice(-(limit - 1))}`;
+			return `…${filePath.slice(-(LIMIT - 1))}`;
 		},
 
 		/**
@@ -77,11 +77,11 @@ const TMS_AL_COMMON = {
 			}
 
 			// 末尾の区切りを除いたパス。区切りだけだったときは空文字になる
-			const trimmed = filePath.trim().replace(/[/\\]+$/, '');
+			const TRIMMED = filePath.trim().replace(/[/\\]+$/, '');
 			// 区切りで分けた各部分。空文字だけのときは要素が一つ
-			const parts   = trimmed.split(/[/\\]/);
+			const PARTS   = TRIMMED.split(/[/\\]/);
 
-			return parts[parts.length - 1] ?? trimmed;
+			return PARTS[PARTS.length - 1] ?? TRIMMED;
 		},
 
 		/**
@@ -146,27 +146,27 @@ const TMS_AL_COMMON = {
 		 */
 		ShowToast: function (message, type) {
 			// トーストの親要素。画面に無いときは通知を出さない
-			const container = document.getElementById('tmsAlToastContainer');
+			const CONTAINER = document.getElementById('tmsAlToastContainer');
 
 			// 親が無いときは要素を作らず終了する
-			if (!container) {
+			if (!CONTAINER) {
 				return;
 			}
 
 			// これから足す通知要素。種別クラスと本文は直後に付ける
-			const toast     = document.createElement('div');
+			const TOAST      = document.createElement('div');
 			// 表示種別。引数が未指定のときは info。error だけ表示を長くする
-			const toastType = type ?? 'info';
+			const TOAST_TYPE = type ?? 'info';
 
-			toast.className   = `tms-al-toast tms-al-toast--${toastType}`;
-			toast.textContent = message;
-			container.appendChild(toast);
+			TOAST.className   = `tms-al-toast tms-al-toast-${TOAST_TYPE}`;
+			TOAST.textContent = message;
+			CONTAINER.appendChild(TOAST);
 
 			setTimeout(
 				() => {
-					toast.remove();
+					TOAST.remove();
 				},
-				toastType === 'error' ? 8000 : 4000
+				TOAST_TYPE === 'error' ? 8000 : 4000
 			);
 		},
 
@@ -198,72 +198,71 @@ const TMS_AL_COMMON = {
 		PromptAsync: function (message, defaultValue) {
 			return new Promise((resolve) => {
 				// プロンプトのモーダル。無いときは入力を受け取れない
-				const modal     = document.getElementById('tmsAlPromptModal');
+				const MODAL      = document.getElementById('tmsAlPromptModal');
 				// 説明文の表示先。無いときは本文を書かず入力欄だけ使う
-				const msgEl     = document.getElementById('tmsAlPromptMessage');
+				const MSG_EL     = document.getElementById('tmsAlPromptMessage');
 				// 入力欄。無いときはモーダルを開かない
-				const inputEl   = document.getElementById('tmsAlPromptInput');
+				const INPUT_EL   = document.getElementById('tmsAlPromptInput');
 				// 確定ボタン。無いときはクリックでは確定できない
-				const btnOk     = document.getElementById('tmsAlBtnPromptOk');
+				const BTN_OK     = document.getElementById('tmsAlBtnPromptOk');
 				// キャンセルボタン。無いときはクリックでは閉じられない
-				const btnCancel = document.getElementById('tmsAlBtnPromptCancel');
+				const BTN_CANCEL = document.getElementById('tmsAlBtnPromptCancel');
 				// 背景。無いときは背景クリックでは閉じられない
-				const backdrop  = document.getElementById('tmsAlPromptBackdrop');
+				const BACKDROP   = document.getElementById('tmsAlPromptBackdrop');
 
 				// モーダルか入力欄が無いと入力を受け取れない。どちらか欠けるとキャンセルと同じ null
-				if (!modal || !inputEl) {
+				if (!MODAL || !INPUT_EL) {
 					resolve(null);
 					return;
 				}
 
 				// 説明文の要素があるときだけ本文を書く
-				if (msgEl) {
-					msgEl.textContent = message;
+				if (MSG_EL) {
+					MSG_EL.textContent = message;
 				}
 
-				inputEl.value = defaultValue ?? TMS_AL_COMMON.Const.BLANK;
+				INPUT_EL.value = defaultValue ?? TMS_AL_COMMON.Const.BLANK;
 
-				// ----------------------------------------------
 				/**
 				 * イベント解除とモーダル非表示
 				 */
-				const cleanup = function () {
-					modal.hidden = true;
+				const CLEANUP = function () {
+					MODAL.hidden = true;
 
 					// 確定ボタンがあるときだけ確定ハンドラを外す
-					if (btnOk) {
-						btnOk.removeEventListener('click', onOk);
+					if (BTN_OK) {
+						BTN_OK.removeEventListener('click', ON_OK);
 					}
 
 					// キャンセルボタンがあるときだけ閉じるハンドラを外す
-					if (btnCancel) {
-						btnCancel.removeEventListener('click', onCancel);
+					if (BTN_CANCEL) {
+						BTN_CANCEL.removeEventListener('click', ON_CANCEL);
 					}
 
 					// 背景があるときだけ背景クリックのハンドラを外す
-					if (backdrop) {
-						backdrop.removeEventListener('click', onCancel);
+					if (BACKDROP) {
+						BACKDROP.removeEventListener('click', ON_CANCEL);
 					}
 
-					inputEl.removeEventListener('keydown', onKeydown);
+					INPUT_EL.removeEventListener('keydown', ON_KEYDOWN);
 				};
 
 				/**
 				 * OK 押下
 				 */
-				const onOk = function () {
+				const ON_OK = function () {
 					// 前後の空白を除いた入力。空なら null として返す
-					const value = inputEl.value.trim();
+					const VALUE = INPUT_EL.value.trim();
 
-					cleanup();
-					resolve(TMS_AL_COMMON.Funcs.IsEmpty(value) ? null : value);
+					CLEANUP();
+					resolve(TMS_AL_COMMON.Funcs.IsEmpty(VALUE) ? null : VALUE);
 				};
 
 				/**
 				 * キャンセル押下
 				 */
-				const onCancel = function () {
-					cleanup();
+				const ON_CANCEL = function () {
+					CLEANUP();
 					resolve(null);
 				};
 
@@ -271,41 +270,40 @@ const TMS_AL_COMMON = {
 				 * キーボード操作
 				 * @param {KeyboardEvent} event キーイベント
 				 */
-				const onKeydown = function (event) {
+				const ON_KEYDOWN = function (event) {
 					// Enter は確定。入力欄の改行にはしない
 					if (event.key === 'Enter') {
 						event.preventDefault();
-						onOk();
+						ON_OK();
 					}
 
 					// Escape はキャンセル。入力値は返さない
 					if (event.key === 'Escape') {
-						onCancel();
+						ON_CANCEL();
 					}
 				};
 
-				// ----------------------------------------------
 				// 確定ボタンがあるときだけ確定クリックを受ける
-				if (btnOk) {
-					btnOk.addEventListener('click', onOk);
+				if (BTN_OK) {
+					BTN_OK.addEventListener('click', ON_OK);
 				}
 
 				// キャンセルボタンがあるときだけ閉じるクリックを受ける
-				if (btnCancel) {
-					btnCancel.addEventListener('click', onCancel);
+				if (BTN_CANCEL) {
+					BTN_CANCEL.addEventListener('click', ON_CANCEL);
 				}
 
 				// 背景があるときだけ背景クリックで閉じる
-				if (backdrop) {
-					backdrop.addEventListener('click', onCancel);
+				if (BACKDROP) {
+					BACKDROP.addEventListener('click', ON_CANCEL);
 				}
 
-				inputEl.addEventListener('keydown', onKeydown);
+				INPUT_EL.addEventListener('keydown', ON_KEYDOWN);
 
-				// ----------------------------------------------
-				modal.hidden = false;
-				inputEl.focus();
-				inputEl.select();
+				// モーダルを出し、入力欄の文字を選んだ状態にする
+				MODAL.hidden = false;
+				INPUT_EL.focus();
+				INPUT_EL.select();
 			});
 		}
 	}
@@ -323,8 +321,8 @@ function DeepFreeze(object) {
 	}
 
 	// 凍結する子のプロパティ名。列挙できるものだけ再帰する
-	for (const key of Object.keys(object)) {
-		DeepFreeze(object[key]);
+	for (const KEY of Object.keys(object)) {
+		DeepFreeze(object[KEY]);
 	}
 
 	return Object.freeze(object);

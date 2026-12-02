@@ -30,11 +30,11 @@ const CSS_COLOR_HEX_PATTERN = /^#[0-9a-f]{6}$/iu;
  * @param {string} prefix 引数 prefix
  * @returns {string | null} 引数値
  */
-function readAdditionalArgument(prefix: string): string | null {
+function ReadAdditionalArgument(prefix: string): string | null {
 	// prefix で始まる argv。無いときは undefined で、戻り値は null
-	const arg = process.argv.find((value) => value.startsWith(prefix));
+	const ARG = process.argv.find((value) => value.startsWith(prefix));
 
-	return arg ? arg.slice(prefix.length) : null;
+	return ARG ? ARG.slice(prefix.length) : null;
 }
 
 /**
@@ -42,7 +42,7 @@ function readAdditionalArgument(prefix: string): string | null {
  * @param {unknown} color 色
  * @returns {color is string} 有効なら true
  */
-function isValidCssColor(color: unknown): color is string {
+function IsValidCssColor(color: unknown): color is string {
 	return typeof color === 'string' && CSS_COLOR_HEX_PATTERN.test(color);
 }
 
@@ -50,12 +50,12 @@ function isValidCssColor(color: unknown): color is string {
  * 初期ウィンドウクローム色を読み込む
  * @returns {Record<string, string> | null} 色定義
  */
-function readInitialWindowChromeColors(): Record<string, string> | null {
+function ReadInitialWindowChromeColors(): Record<string, string> | null {
 	// URI エンコードされた JSON。argv に無いときは null
-	const encoded = readAdditionalArgument(WINDOW_CHROME_COLORS_ARG_PREFIX);
+	const ENCODED = ReadAdditionalArgument(WINDOW_CHROME_COLORS_ARG_PREFIX);
 
 	// 引数が無い、または空。色は後から IPC で取る
-	if (!encoded) {
+	if (!ENCODED) {
 		return null;
 	}
 
@@ -63,17 +63,17 @@ function readInitialWindowChromeColors(): Record<string, string> | null {
 		// ----------------------------------------------
 		// デコードしたオブジェクト。キーが欠けていても色は空文字にする
 		// ----------------------------------------------
-		const parsed = JSON.parse(decodeURIComponent(encoded)) as Record<string, unknown>;
+		const PARSED = JSON.parse(decodeURIComponent(ENCODED)) as Record<string, unknown>;
 
 		return {
 			// アクティブ背景。#RRGGBB でなければ空文字で未設定
-			activeBackground: isValidCssColor(parsed.activeBackground) ? parsed.activeBackground : '',
+			activeBackground: IsValidCssColor(PARSED.activeBackground) ? PARSED.activeBackground : '',
 			// アクティブ文字。#RRGGBB でなければ空文字
-			activeText: isValidCssColor(parsed.activeText) ? parsed.activeText : '',
+			activeText: IsValidCssColor(PARSED.activeText) ? PARSED.activeText : '',
 			// 非アクティブ背景。#RRGGBB でなければ空文字
-			inactiveBackground: isValidCssColor(parsed.inactiveBackground) ? parsed.inactiveBackground : '',
+			inactiveBackground: IsValidCssColor(PARSED.inactiveBackground) ? PARSED.inactiveBackground : '',
 			// 非アクティブ文字。#RRGGBB でなければ空文字
-			inactiveText: isValidCssColor(parsed.inactiveText) ? parsed.inactiveText : ''
+			inactiveText: IsValidCssColor(PARSED.inactiveText) ? PARSED.inactiveText : ''
 		};
 	} catch {
 		return null;
@@ -83,173 +83,173 @@ function readInitialWindowChromeColors(): Record<string, string> | null {
 /**
  * 初回 paint 前にウィンドウクローム色を CSS 変数へ反映する
  */
-function applyInitialWindowChromeStyles(): void {
-	// ----------------------------------------------
+function ApplyInitialWindowChromeStyles(): void {
+	// -----------------------------------------------
 	// argv の色。無い、または壊れているときは null で何も塗らない
-	// ----------------------------------------------
-	const colors = readInitialWindowChromeColors();
+	// -----------------------------------------------
+	const COLORS = ReadInitialWindowChromeColors();
 	// 文書要素。preload 時点で無いときは何もしない
-	const root   = document.documentElement;
+	const ROOT   = document.documentElement;
 
 	// 色が無いか、文書要素が無いか。どちらかで CSS 変数を置かない。両方あるときだけ書く
-	if (!colors || !root) {
+	if (!COLORS || !ROOT) {
 		return;
 	}
 
-	// ----------------------------------------------
+	// -----------------------------------------------
 	// CSS 変数名と色。空文字の色は後段で書かない
-	// ----------------------------------------------
-	const colorMap = {
+	// -----------------------------------------------
+	const COLOR_MAP = {
 		// フォーカス中のタイトルバー背景。無効なら空文字
-		'--tms-al-titlebar-active-bg': colors.activeBackground,
+		'--tms-al-titlebar-active-bg': COLORS.activeBackground,
 		// フォーカス中のタイトル文字。無効なら空文字
-		'--tms-al-titlebar-active-text': colors.activeText,
+		'--tms-al-titlebar-active-text': COLORS.activeText,
 		// 非フォーカスのタイトルバー背景。無効なら空文字
-		'--tms-al-titlebar-inactive-bg': colors.inactiveBackground,
+		'--tms-al-titlebar-inactive-bg': COLORS.inactiveBackground,
 		// 非フォーカスのタイトル文字。無効なら空文字
-		'--tms-al-titlebar-inactive-text': colors.inactiveText
+		'--tms-al-titlebar-inactive-text': COLORS.inactiveText
 	};
 
-	Object.entries(colorMap).forEach(([property, color]) => {
+	Object.entries(COLOR_MAP).forEach(([property, color]) => {
 		// #RRGGBB のときだけ書く。空文字は未設定として飛ばす
-		if (isValidCssColor(color)) {
-			root.style.setProperty(property, color);
+		if (IsValidCssColor(color)) {
+			ROOT.style.setProperty(property, color);
 		}
 	});
 
 	// 起動引数が true のときだけフォーカス済みクラスを付ける。false や欠落は付けない
-	if (readAdditionalArgument(WINDOW_FOCUSED_ARG_PREFIX) === 'true') {
-		root.classList.add('tms-al-window-focused');
+	if (ReadAdditionalArgument(WINDOW_FOCUSED_ARG_PREFIX) === 'true') {
+		ROOT.classList.add('tms-al-window-focused');
 	}
 }
 
-applyInitialWindowChromeStyles();
+ApplyInitialWindowChromeStyles();
 
 /**
  * レンダラー向け API 定義
  */
-const launcherApi = {
+const LAUNCHER_API = {
 	/**
 	 * アプリバージョンを取得する
 	 * @returns {Promise<{ version: string }>} バージョン情報
 	 */
-	getVersion: () => ipcRenderer.invoke('app:getVersion'),
+	GetVersion: () => ipcRenderer.invoke('app:getVersion'),
 
 	/**
 	 * 管理者権限で実行中か取得する
 	 * @returns {Promise<boolean>} 管理者権限なら true
 	 */
-	isAdministrator: () => ipcRenderer.invoke('app:isAdministrator'),
+	IsAdministrator: () => ipcRenderer.invoke('app:isAdministrator'),
 
 	/**
 	 * データを読み込む
 	 * @returns {Promise<import('../main/types').LoadDataResult>} 読込結果
 	 */
-	loadData: () => ipcRenderer.invoke('data:load'),
+	LoadData: () => ipcRenderer.invoke('data:load'),
 
 	/**
 	 * データを保存する
 	 * @param {import('../main/types').LauncherData} data 保存データ
 	 * @returns {Promise<import('../main/types').SaveResult>} 保存結果
 	 */
-	saveData: (data: import('../main/types').LauncherData) => ipcRenderer.invoke('data:save', data),
+	SaveData: (data: import('../main/types').LauncherData) => ipcRenderer.invoke('data:save', data),
 
 	/**
 	 * キャッシュ済みデータを取得する
 	 * @returns {Promise<import('../main/types').LauncherData | null>} データ
 	 */
-	getCachedData: () => ipcRenderer.invoke('data:getCached'),
+	GetCachedData: () => ipcRenderer.invoke('data:getCached'),
 
 	/**
 	 * アイコン Data URL を取得する
 	 * @param {string} filePath ファイルパス
 	 * @returns {Promise<string | null>} Data URL
 	 */
-	getIcon: (filePath: string) => ipcRenderer.invoke('native:getIcon', filePath),
+	GetIcon: (filePath: string) => ipcRenderer.invoke('native:getIcon', filePath),
 
 	/**
 	 * アプリ名を自動解決する
 	 * @param {string} filePath ファイルパス
 	 * @returns {Promise<string>} アプリ名
 	 */
-	resolveAppName: (filePath: string) => ipcRenderer.invoke('native:resolveAppName', filePath),
+	ResolveAppName: (filePath: string) => ipcRenderer.invoke('native:resolveAppName', filePath),
 
 	/**
 	 * パスが存在するか判定する
 	 * @param {string} filePath ファイルパス
 	 * @returns {Promise<boolean>} 存在すれば true
 	 */
-	pathExists: (filePath: string) => ipcRenderer.invoke('native:pathExists', filePath),
+	PathExists: (filePath: string) => ipcRenderer.invoke('native:pathExists', filePath),
 
 	/**
 	 * 実行可能パスか判定する
 	 * @param {string} filePath ファイルパス
 	 * @returns {Promise<boolean>} 有効なら true
 	 */
-	isValidExecutablePath: (filePath: string) => ipcRenderer.invoke('native:isValidExecutablePath', filePath),
+	IsValidExecutablePath: (filePath: string) => ipcRenderer.invoke('native:isValidExecutablePath', filePath),
 
 	/**
 	 * 実行ファイル選択ダイアログを開く
 	 * @returns {Promise<string | null>} 選択パス
 	 */
-	openExecutableDialog: () => ipcRenderer.invoke('dialog:openExecutable'),
+	OpenExecutableDialog: () => ipcRenderer.invoke('dialog:openExecutable'),
 
 	/**
 	 * 画像選択ダイアログを開く
 	 * @returns {Promise<string | null>} 選択パス
 	 */
-	openImageDialog: () => ipcRenderer.invoke('dialog:openImage'),
+	OpenImageDialog: () => ipcRenderer.invoke('dialog:openImage'),
 
 	/**
 	 * フォルダ選択ダイアログを開く
 	 * @returns {Promise<string | null>} 選択パス
 	 */
-	openDirectoryDialog: () => ipcRenderer.invoke('dialog:openDirectory'),
+	OpenDirectoryDialog: () => ipcRenderer.invoke('dialog:openDirectory'),
 
 	/**
 	 * ドロップされた File オブジェクトからファイルパスを取得する
 	 * @param {File} file ドロップされたファイル
 	 * @returns {string} ファイルパス
 	 */
-	getPathForFile: (file: File) => webUtils.getPathForFile(file),
+	GetPathForFile: (file: File) => webUtils.getPathForFile(file),
 
 	/**
 	 * app-config 情報を取得する
 	 * @returns {Promise<import('../main/types').ConfigInfo>} 設定情報
 	 */
-	getConfig: () => ipcRenderer.invoke('config:get'),
+	GetConfig: () => ipcRenderer.invoke('config:get'),
 
 	/**
 	 * 既定 settings を取得する
 	 * @returns {Promise<import('../main/types').LauncherSettings>} 既定 settings
 	 */
-	getDefaultSettings: () => ipcRenderer.invoke('config:getDefaultSettings'),
+	GetDefaultSettings: () => ipcRenderer.invoke('config:getDefaultSettings'),
 
 	/**
 	 * dataDir を移行する
 	 * @param {string} newDir 新しい dataDir
 	 * @returns {Promise<import('../main/types').MigrateDataDirResult>} 移行結果
 	 */
-	migrateDataDir: (newDir: string) => ipcRenderer.invoke('config:migrateDataDir', newDir),
+	MigrateDataDir: (newDir: string) => ipcRenderer.invoke('config:migrateDataDir', newDir),
 
 	/**
 	 * ウィンドウサイズ制限を取得する
 	 * @returns {Promise<import('../main/types').WindowSizeLimits>} 制限値
 	 */
-	getWindowLimits: (paneCount?: number) => ipcRenderer.invoke('window:getLimits', paneCount),
+	GetWindowLimits: (paneCount?: number) => ipcRenderer.invoke('window:getLimits', paneCount),
 
 	/**
 	 * ペイン数設定に合わせてウィンドウ制約を適用する
 	 * @param {number} paneCount ペイン数
 	 * @returns {Promise<{ minWidth: number; width: number; height: number } | null>} 反映後サイズ
 	 */
-	applyLayoutSettings: (paneCount: number) => ipcRenderer.invoke('window:applyLayoutSettings', paneCount),
+	ApplyLayoutSettings: (paneCount: number) => ipcRenderer.invoke('window:applyLayoutSettings', paneCount),
 
 	/**
 	 * 現在のウィンドウサイズを取得する
 	 * @returns {Promise<import('../main/types').WindowSize | null>} サイズ
 	 */
-	getWindowSize: () => ipcRenderer.invoke('window:getSize'),
+	GetWindowSize: () => ipcRenderer.invoke('window:getSize'),
 
 	/**
 	 * ウィンドウサイズを変更する
@@ -257,39 +257,39 @@ const launcherApi = {
 	 * @param {number} height 高さ
 	 * @returns {Promise<{ width: number; height: number } | null>} 反映後サイズ
 	 */
-	setWindowSize: (width: number, height: number) => ipcRenderer.invoke('window:setSize', width, height),
+	SetWindowSize: (width: number, height: number) => ipcRenderer.invoke('window:setSize', width, height),
 
 	/**
 	 * アプリを起動する
 	 * @param {object} payload 起動パラメータ
 	 * @returns {Promise<import('../main/types').LaunchResult>} 起動結果
 	 */
-	launchApp: (payload: import('../main/types').LaunchAppPayload) => ipcRenderer.invoke('app:launch', payload),
+	LaunchApp: (payload: import('../main/types').LaunchAppPayload) => ipcRenderer.invoke('app:launch', payload),
 
 	/**
 	 * アプリ右クリックメニューを表示する
 	 * @returns {Promise<import('../main/types').AppContextMenuAction | null>} 選択結果
 	 */
-	showAppContextMenu: () => ipcRenderer.invoke('app:showContextMenu'),
+	ShowAppContextMenu: () => ipcRenderer.invoke('app:showContextMenu'),
 
 	/**
 	 * 現在の起動中アプリIDを取得する
 	 * @returns {Promise<import('../main/types').RunningAppsPayload>} 起動中ID
 	 */
-	getRunningApps: () => ipcRenderer.invoke('running-apps:getCurrent'),
+	GetRunningApps: () => ipcRenderer.invoke('running-apps:getCurrent'),
 
 	/**
 	 * 起動中アプリ変更イベントを購読する
 	 * @param {(payload: import('../main/types').RunningAppsPayload) => void} callback コールバック
 	 * @returns {() => void} 購読解除関数
 	 */
-	onRunningAppsChanged: (callback: (payload: import('../main/types').RunningAppsPayload) => void) => {
+	OnRunningAppsChanged: (callback: (payload: import('../main/types').RunningAppsPayload) => void) => {
 		/** 起動中アプリ変更通知リスナー */
-		const listener = (_event: Electron.IpcRendererEvent, payload: import('../main/types').RunningAppsPayload) => callback(payload);
-		ipcRenderer.on('running-apps:changed', listener);
+		const LISTENER = (_event: Electron.IpcRendererEvent, payload: import('../main/types').RunningAppsPayload) => callback(payload);
+		ipcRenderer.on('running-apps:changed', LISTENER);
 
 		return () => {
-			ipcRenderer.removeListener('running-apps:changed', listener);
+			ipcRenderer.removeListener('running-apps:changed', LISTENER);
 		};
 	},
 
@@ -298,19 +298,19 @@ const launcherApi = {
 	 * @param {'system' | 'dark' | 'light'} appearance 外観
 	 * @returns {Promise<boolean>} ダークカラー使用時 true
 	 */
-	applyTheme: (appearance: 'system' | 'dark' | 'light') => ipcRenderer.invoke('theme:apply', appearance),
+	ApplyTheme: (appearance: 'system' | 'dark' | 'light') => ipcRenderer.invoke('theme:apply', appearance),
 
 	/**
 	 * 現在ダークカラーか取得する
 	 * @returns {Promise<boolean>} ダークなら true
 	 */
-	shouldUseDarkColors: () => ipcRenderer.invoke('theme:shouldUseDarkColors'),
+	ShouldUseDarkColors: () => ipcRenderer.invoke('theme:shouldUseDarkColors'),
 
 	/**
 	 * ウィンドウヘッダ用のシステム色を取得する
 	 * @returns {Promise<import('../main/window').WindowChromeColors>} クローム色
 	 */
-	getWindowChromeColors: () => ipcRenderer.invoke('theme:getWindowChromeColors'),
+	GetWindowChromeColors: () => ipcRenderer.invoke('theme:getWindowChromeColors'),
 
 	/**
 	 * ログをメインプロセスへ送信する
@@ -318,7 +318,7 @@ const launcherApi = {
 	 * @param {string} message メッセージ
 	 * @param {Record<string, unknown>} [context] コンテキスト
 	 */
-	writeLog: (level: 'ERROR' | 'WARN' | 'INFO' | 'DEBUG', message: string, context?: Record<string, unknown>) => {
+	WriteLog: (level: 'ERROR' | 'WARN' | 'INFO' | 'DEBUG', message: string, context?: Record<string, unknown>) => {
 		ipcRenderer.send('log:write', {
 			// レンダラーが指定したレベル。空にはしない
 			level,
@@ -334,13 +334,13 @@ const launcherApi = {
 	 * @param {() => void} callback コールバック
 	 * @returns {() => void} 購読解除関数
 	 */
-	onThemeChanged: (callback: () => void) => {
+	OnThemeChanged: (callback: () => void) => {
 		/** テーマ更新時に呼び出すリスナー */
-		const listener = () => callback();
-		ipcRenderer.on('theme:updated', listener);
+		const LISTENER = () => callback();
+		ipcRenderer.on('theme:updated', LISTENER);
 
 		return () => {
-			ipcRenderer.removeListener('theme:updated', listener);
+			ipcRenderer.removeListener('theme:updated', LISTENER);
 		};
 	},
 
@@ -349,13 +349,13 @@ const launcherApi = {
 	 * @param {(focused: boolean) => void} callback コールバック
 	 * @returns {() => void} 購読解除関数
 	 */
-	onWindowFocusChanged: (callback: (focused: boolean) => void) => {
+	OnWindowFocusChanged: (callback: (focused: boolean) => void) => {
 		/** フォーカス更新時に呼び出すリスナー */
-		const listener = (_event: Electron.IpcRendererEvent, focused: boolean) => callback(focused);
-		ipcRenderer.on('window:focus-changed', listener);
+		const LISTENER = (_event: Electron.IpcRendererEvent, focused: boolean) => callback(focused);
+		ipcRenderer.on('window:focus-changed', LISTENER);
 
 		return () => {
-			ipcRenderer.removeListener('window:focus-changed', listener);
+			ipcRenderer.removeListener('window:focus-changed', LISTENER);
 		};
 	},
 
@@ -363,20 +363,20 @@ const launcherApi = {
 	 * 更新を手動確認する
 	 * @returns {Promise<import('../main/types').UpdateCheckResult>} 確認結果
 	 */
-	checkForUpdates: () => ipcRenderer.invoke('update:check'),
+	CheckForUpdates: () => ipcRenderer.invoke('update:check'),
 
 	/**
 	 * 更新状態イベントを購読する
 	 * @param {(payload: import('../main/types').UpdateStatusPayload) => void} callback コールバック
 	 * @returns {() => void} 購読解除関数
 	 */
-	onUpdateStatus: (callback: (payload: import('../main/types').UpdateStatusPayload) => void) => {
+	OnUpdateStatus: (callback: (payload: import('../main/types').UpdateStatusPayload) => void) => {
 		/** 更新状態通知リスナー */
-		const listener = (_event: Electron.IpcRendererEvent, payload: import('../main/types').UpdateStatusPayload) => callback(payload);
-		ipcRenderer.on('update:status', listener);
+		const LISTENER = (_event: Electron.IpcRendererEvent, payload: import('../main/types').UpdateStatusPayload) => callback(payload);
+		ipcRenderer.on('update:status', LISTENER);
 
 		return () => {
-			ipcRenderer.removeListener('update:status', listener);
+			ipcRenderer.removeListener('update:status', LISTENER);
 		};
 	},
 
@@ -385,26 +385,27 @@ const launcherApi = {
 	 * @param {() => void | Promise<void>} callback コールバック
 	 * @returns {() => void} 購読解除関数
 	 */
-	onBeforeClose: (callback: () => void | Promise<void>) => {
+	OnBeforeClose: (callback: () => void | Promise<void>) => {
 		/** 終了前通知リスナー */
-		const listener = () => {
+		const LISTENER = () => {
 			void callback();
 		};
-		ipcRenderer.on('app:before-close', listener);
+		ipcRenderer.on('app:before-close', LISTENER);
 
 		return () => {
-			ipcRenderer.removeListener('app:before-close', listener);
+			ipcRenderer.removeListener('app:before-close', LISTENER);
 		};
 	},
 
 	/**
 	 * 終了前処理完了をメインプロセスへ通知する
 	 */
-	notifyCloseReady: () => {
+	NotifyCloseReady: () => {
 		ipcRenderer.send('app:close-ready');
 	}
 };
 
-contextBridge.exposeInMainWorld('launcherApi', launcherApi);
+contextBridge.exposeInMainWorld('launcherApi', LAUNCHER_API);
 
-export type LauncherApi = typeof launcherApi;
+/** 画面へ公開する launcherApi の型 */
+export type LauncherApi = typeof LAUNCHER_API;

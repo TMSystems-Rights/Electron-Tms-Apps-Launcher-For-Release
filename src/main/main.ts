@@ -3,17 +3,17 @@
  * ポータブル判定と userData はウィンドウ生成より前に決め、終了時の保存は store へ委譲する
  * @file
  */
-import path from 'node:path';
+import PATH from 'node:path';
 import { app, BrowserWindow } from 'electron';
-import { attachWindowSecurityHandlers, getPreloadPath, getRendererIndexPath, registerIpcHandlers, setMainWindow } from './ipc';
-import { logger } from './logger';
+import { AttachWindowSecurityHandlers, GetPreloadPath, GetRendererIndexPath, RegisterIpcHandlers, SetMainWindow } from './ipc';
+import { LOGGER } from './logger';
 import { PORTABLE_APP_USER_MODEL_ID } from './portable-mode';
-import { applyPortableRuntimeIfNeeded, getPortableExeDir, isPortableRuntime } from './portable-runtime';
-import { getCachedData, loadLauncherData } from './store';
-import { initUpdater, setAutoUpdaterWindow } from './updater';
-import { getAppIconPath } from './icon';
-import { applyTitleBarOverlay, clampWindowSize, DEFAULT_WINDOW_HEIGHT, DEFAULT_WINDOW_WIDTH, getMinWindowWidthForPaneCount, getWindowSizeLimits, MIN_WINDOW_HEIGHT, resolveWindowChromeColors, resolveTitleBarOverlay } from './window';
-import { runningAppsMonitor } from './running-apps';
+import { ApplyPortableRuntimeIfNeeded, GetPortableExeDir, IsPortableRuntime } from './portable-runtime';
+import { GetCachedData, LoadLauncherData } from './store';
+import { InitUpdater, SetAutoUpdaterWindow } from './updater';
+import { GetAppIconPath } from './icon';
+import { ApplyTitleBarOverlay, ClampWindowSize, DEFAULT_WINDOW_HEIGHT, DEFAULT_WINDOW_WIDTH, GetMinWindowWidthForPaneCount, GetWindowSizeLimits, MIN_WINDOW_HEIGHT, ResolveWindowChromeColors, ResolveTitleBarOverlay } from './window';
+import { RUNNING_APPS_MONITOR } from './running-apps';
 
 /** パッケージ版 AppUserModelID */
 const PACKAGED_APP_USER_MODEL_ID = 'jp.tm-systems.tms-app-launcher';
@@ -27,28 +27,28 @@ let mainWindow: BrowserWindow | null = null;
 /**
  * 開発時の userData 分離
  */
-function configureDevUserData(): void {
-	// ----------------------------------------------
+function ConfigureDevUserData(): void {
+	// -------------------------------------------------------------
 	// ポータブルは exe 隣の data を維持する。開発用パスへ移さない
-	// ----------------------------------------------
-	if (isPortableRuntime()) {
+	// -------------------------------------------------------------
+	if (IsPortableRuntime()) {
 		return;
 	}
 
-	// ----------------------------------------------
+	// -------------------------------------------------------------
 	// 未パッケージだけ userData を開発用ディレクトリにする。パッケージ版は既定のまま
-	// ----------------------------------------------
+	// -------------------------------------------------------------
 	if (!app.isPackaged) {
-		app.setPath('userData', path.join(app.getPath('appData'), 'tms-app-launcher-dev'));
+		app.setPath('userData', PATH.join(app.getPath('appData'), 'tms-app-launcher-dev'));
 	}
 }
 
 /**
  * 未捕捉例外をログに記録する
  */
-function registerGlobalErrorHandlers(): void {
+function RegisterGlobalErrorHandlers(): void {
 	process.on('uncaughtException', (error) => {
-		logger.error('Uncaught exception in main process', {
+		LOGGER.Error('Uncaught exception in main process', {
 			// 例外メッセージ。空のときもある
 			error: error.message,
 			// スタック。未設定のときは undefined を JSON に含む
@@ -57,7 +57,7 @@ function registerGlobalErrorHandlers(): void {
 	});
 
 	process.on('unhandledRejection', (reason) => {
-		logger.error('Unhandled rejection in main process', {
+		LOGGER.Error('Unhandled rejection in main process', {
 			// Error でなければ文字列化。理由が空のときもある
 			reason: reason instanceof Error ? reason.message : String(reason)
 		});
@@ -68,9 +68,9 @@ function registerGlobalErrorHandlers(): void {
  * AppUserModelID を取得する
  * @returns {string} AppUserModelID
  */
-function resolveAppUserModelId(): string {
+function ResolveAppUserModelId(): string {
 	// ポータブルは専用 ID。パッケージ版 ID とタスクバーを分けない
-	if (isPortableRuntime()) {
+	if (IsPortableRuntime()) {
 		return PORTABLE_APP_USER_MODEL_ID;
 	}
 
@@ -82,8 +82,8 @@ function resolveAppUserModelId(): string {
  * @param {'system' | 'dark' | 'light'} fallback フォールバック値
  * @returns {'system' | 'dark' | 'light'} 外観設定
  */
-function resolveCurrentAppearance(fallback: 'system' | 'dark' | 'light'): 'system' | 'dark' | 'light' {
-	return getCachedData()?.settings.appearance ?? fallback;
+function ResolveCurrentAppearance(fallback: 'system' | 'dark' | 'light'): 'system' | 'dark' | 'light' {
+	return GetCachedData()?.settings.appearance ?? fallback;
 }
 
 /**
@@ -91,59 +91,59 @@ function resolveCurrentAppearance(fallback: 'system' | 'dark' | 'light'): 'syste
  * @param {'system' | 'dark' | 'light'} appearance 外観設定
  * @returns {string[]} preload 追加引数
  */
-function createPreloadWindowChromeArgs(appearance: 'system' | 'dark' | 'light'): string[] {
+function CreatePreloadWindowChromeArgs(appearance: 'system' | 'dark' | 'light'): string[] {
 	// 外観から決めた #RRGGBB。取得失敗時はフォールバック色
-	const colors = resolveWindowChromeColors(appearance);
+	const COLORS = ResolveWindowChromeColors(appearance);
 
-	return [`--tms-al-window-chrome-colors=${encodeURIComponent(JSON.stringify(colors))}`, '--tms-al-window-focused=true'];
+	return [`--tms-al-window-chrome-colors=${encodeURIComponent(JSON.stringify(COLORS))}`, '--tms-al-window-focused=true'];
 }
 
 /**
  * メインウィンドウを生成する
  * @returns {BrowserWindow} ウィンドウ
  */
-function createMainWindow(): BrowserWindow {
-	// ----------------------------------------------
+function CreateMainWindow(): BrowserWindow {
+	// -----------------------------------------------
 	// 読込結果。data が null なら未保存で、幅と外観は既定に落ちる
-	// ----------------------------------------------
-	const loadResult      = loadLauncherData();
+	// -----------------------------------------------
+	const LOAD_RESULT       = LoadLauncherData();
 	// data 内の settings。data が無いときは undefined で各項目は既定
-	const settings        = loadResult.data?.settings;
+	const SETTINGS          = LOAD_RESULT.data?.settings;
 	// ペイン数。未設定は 1。単位は個
-	const paneCount       = settings?.paneCount ?? 1;
+	const PANE_COUNT        = SETTINGS?.paneCount ?? 1;
 	// 作業領域に収まる最小最大。単位は px。ウィンドウ未生成なのでプライマリ
-	const limits          = getWindowSizeLimits(undefined, paneCount);
+	const LIMITS            = GetWindowSizeLimits(undefined, PANE_COUNT);
 	// ペイン数から決めた最小幅。単位は px
-	const minWidth        = getMinWindowWidthForPaneCount(paneCount);
+	const MIN_WIDTH         = GetMinWindowWidthForPaneCount(PANE_COUNT);
 	// 保存幅高を制限内へ丸めた値。未設定の幅高は 480 と 720。単位は px
-	const size            = clampWindowSize(settings?.window.width ?? DEFAULT_WINDOW_WIDTH, settings?.window.height ?? DEFAULT_WINDOW_HEIGHT, limits);
+	const SIZE              = ClampWindowSize(SETTINGS?.window.width ?? DEFAULT_WINDOW_WIDTH, SETTINGS?.window.height ?? DEFAULT_WINDOW_HEIGHT, LIMITS);
 	// ico の絶対パス。見つからないときは undefined で OS 既定アイコン
-	const iconPath        = getAppIconPath();
+	const ICON_PATH         = GetAppIconPath();
 	// 外観。未設定は system
-	const appearance      = settings?.appearance ?? 'system';
+	const APPEARANCE        = SETTINGS?.appearance ?? 'system';
 	// win32 のときだけ titleBarOverlay を渡す
-	const isWin           = process.platform === 'win32';
+	const IS_WIN            = process.platform === 'win32';
 	// Windows の色と高さ。非 Windows は undefined で BrowserWindow 既定
-	const titleBarOverlay = isWin ? resolveTitleBarOverlay(appearance) : undefined;
+	const TITLE_BAR_OVERLAY = IS_WIN ? ResolveTitleBarOverlay(APPEARANCE) : undefined;
 
 	// ico が見つかったときだけ記録する。undefined のときは既定アイコン
-	if (iconPath) {
-		logger.info('Window icon configured', {
+	if (ICON_PATH) {
+		LOGGER.Info('Window icon configured', {
 			// 採用した ico の絶対パス。候補の先頭で存在したもの
-			iconPath
+			iconPath: ICON_PATH
 		});
 	}
 
-	// ----------------------------------------------
+	// -----------------------------------------------
 	// ready-to-show まで表示しないウィンドウを作る
-	// ----------------------------------------------
-	const win = new BrowserWindow({
+	// -----------------------------------------------
+	const WIN = new BrowserWindow({
 		// 保存値を制限内へ丸めた幅。単位は px
-		width: size.width,
+		width: SIZE.width,
 		// 同じ高さ。単位は px
-		height: size.height,
+		height: SIZE.height,
 		// ペイン数由来の最小幅。単位は px
-		minWidth,
+		minWidth: MIN_WIDTH,
 		// 最小高さ。単位は px。固定 480
 		minHeight: MIN_WINDOW_HEIGHT,
 		// 画面中央。座標は保存しない
@@ -155,21 +155,21 @@ function createMainWindow(): BrowserWindow {
 		// タスクバーに出るタイトル
 		title: 'TMS-AppsLauncher',
 		// オーバーレイ色。非 Windows や色未設定では undefined で既定
-		backgroundColor: titleBarOverlay?.color,
+		backgroundColor: TITLE_BAR_OVERLAY?.color,
 		// ico があるときだけ icon を渡す。無いときは空オブジェクト
-		...(iconPath
+		...(ICON_PATH
 			? {
 				// 見つかった ico。候補が無いときはこのオブジェクト自体を渡さない
-				icon: iconPath
+				icon: ICON_PATH
 			}
 			: {}),
 		// win32 のときだけオーバーレイ色を渡す。それ以外はタイトルを隠すだけ
-		...(isWin
+		...(IS_WIN
 			? {
 				// ネイティブのタイトル文字列を隠し、オーバーレイで描く
 				titleBarStyle: 'hidden',
 				// 背景、文字色、高さ。非 Windows では渡さない
-				titleBarOverlay
+				titleBarOverlay: TITLE_BAR_OVERLAY
 			}
 			: {
 				// 非 Windows もタイトルバーは隠す。オーバーレイ用の色は渡さない
@@ -178,7 +178,7 @@ function createMainWindow(): BrowserWindow {
 		// sandbox 付き preload。レンダラーから Node は触らせない
 		webPreferences: {
 			// preload スクリプトのパス。サンドボックス内で実行される
-			preload: getPreloadPath(),
+			preload: GetPreloadPath(),
 			// ページの JS から Electron の内部を隔離する
 			contextIsolation: true,
 			// レンダラーで require できないようにする
@@ -186,89 +186,89 @@ function createMainWindow(): BrowserWindow {
 			// レンダラーを OS サンドボックスで動かす
 			sandbox: true,
 			// 初回 paint 前の色とフォーカス。空にはしない
-			additionalArguments: createPreloadWindowChromeArgs(appearance)
+			additionalArguments: CreatePreloadWindowChromeArgs(APPEARANCE)
 		}
 	});
 
 	// 同じ ico をウィンドウアイコンにも設定する。無いときは既定のまま
-	if (iconPath) {
-		win.setIcon(iconPath);
+	if (ICON_PATH) {
+		WIN.setIcon(ICON_PATH);
 	}
 
-	attachWindowSecurityHandlers(win);
+	AttachWindowSecurityHandlers(WIN);
 
-	win.once('ready-to-show', () => {
-		win.show();
-		void runningAppsMonitor.refresh();
+	WIN.once('ready-to-show', () => {
+		WIN.show();
+		void RUNNING_APPS_MONITOR.Refresh();
 	});
 
-	win.loadFile(getRendererIndexPath());
+	WIN.loadFile(GetRendererIndexPath());
 
-	win.on('close', (event) => {
+	WIN.on('close', (event) => {
 		// 破棄済みなら閉じるのを止めない
-		if (win.isDestroyed()) {
+		if (WIN.isDestroyed()) {
 			return;
 		}
 
 		event.preventDefault();
-		win.webContents.send('app:before-close');
+		WIN.webContents.send('app:before-close');
 	});
 
-	win.on('closed', () => {
+	WIN.on('closed', () => {
 		mainWindow = null;
-		setMainWindow(null);
-		setAutoUpdaterWindow(null);
-		runningAppsMonitor.setWindow(null);
+		SetMainWindow(null);
+		SetAutoUpdaterWindow(null);
+		RUNNING_APPS_MONITOR.SetWindow(null);
 	});
 
-	win.on('focus', () => {
-		applyTitleBarOverlay(win, resolveCurrentAppearance(appearance), true);
-		win.webContents.send('window:focus-changed', true);
-		void runningAppsMonitor.refresh();
+	WIN.on('focus', () => {
+		ApplyTitleBarOverlay(WIN, ResolveCurrentAppearance(APPEARANCE), true);
+		WIN.webContents.send('window:focus-changed', true);
+		void RUNNING_APPS_MONITOR.Refresh();
 	});
 
-	win.on('blur', () => {
-		applyTitleBarOverlay(win, resolveCurrentAppearance(appearance), false);
-		win.webContents.send('window:focus-changed', false);
+	WIN.on('blur', () => {
+		ApplyTitleBarOverlay(WIN, ResolveCurrentAppearance(APPEARANCE), false);
+		WIN.webContents.send('window:focus-changed', false);
 	});
 
-	win.on('restore', () => {
-		void runningAppsMonitor.refresh();
+	WIN.on('restore', () => {
+		void RUNNING_APPS_MONITOR.Refresh();
 	});
 
-	// ----------------------------------------------
+	// -----------------------------------------------
 	// 参照を公開し、起動中アプリの監視を始める
-	// ----------------------------------------------
-	mainWindow = win;
-	setMainWindow(win);
-	runningAppsMonitor.setWindow(win);
-	void runningAppsMonitor.updateRegisteredApps(loadResult.data?.apps ?? []);
-	runningAppsMonitor.start();
+	// -----------------------------------------------
+	mainWindow = WIN;
+	SetMainWindow(WIN);
+	RUNNING_APPS_MONITOR.SetWindow(WIN);
+	void RUNNING_APPS_MONITOR.UpdateRegisteredApps(LOAD_RESULT.data?.apps ?? []);
+	RUNNING_APPS_MONITOR.Start();
 
-	return win;
+	return WIN;
 }
 
 /**
  * 単一インスタンスロックを設定する
  * @returns {boolean} ロック取得成功なら true
  */
-function requestSingleInstance(): boolean {
+function RequestSingleInstance(): boolean {
 	// 取れなければ false。他プロセスが既に起動している
-	const gotLock = app.requestSingleInstanceLock();
+	const GOT_LOCK = app.requestSingleInstanceLock();
 
 	// ロック失敗。このプロセスは終了し、先に起動した側が前面化する
-	if (!gotLock) {
+	if (!GOT_LOCK) {
 		app.quit();
 		return false;
 	}
 
-	// ----------------------------------------------
+	// ---------------------------------------------------
 	// 第二インスタンスは新しいプロセスを残さず、既存ウィンドウを前面化する
-	// ----------------------------------------------
+	// ---------------------------------------------------
 	app.on('second-instance', () => {
 		// ウィンドウが無い、または破棄済み。作り直して終わる
 		if (!mainWindow) {
-			mainWindow = createMainWindow();
+			mainWindow = CreateMainWindow();
 			return;
 		}
 
@@ -286,33 +286,33 @@ function requestSingleInstance(): boolean {
 /**
  * アプリケーションを起動する
  */
-function bootstrap(): void {
+function Bootstrap(): void {
 	// ----------------------------------------------
 	// userData を決め、ログを始める
 	// ----------------------------------------------
-	applyPortableRuntimeIfNeeded();
-	configureDevUserData();
-	app.setAppUserModelId(resolveAppUserModelId());
-	registerGlobalErrorHandlers();
-	logger.init();
+	ApplyPortableRuntimeIfNeeded();
+	ConfigureDevUserData();
+	app.setAppUserModelId(ResolveAppUserModelId());
+	RegisterGlobalErrorHandlers();
+	LOGGER.Init();
 
 	// ポータブル適用済みのときだけ保存先を記録する。通常起動は出さない
-	if (isPortableRuntime()) {
-		logger.info('Portable mode enabled', {
+	if (IsPortableRuntime()) {
+		LOGGER.Info('Portable mode enabled', {
 			// ポータブル exe のディレクトリ。適用済みなので null にはならない
-			exeDir: getPortableExeDir(),
+			exeDir: GetPortableExeDir(),
 			// 切替後の userData。exe 隣の data
 			userData: app.getPath('userData'),
 			// 平坦配置なので userData と同じパス
 			dataDir: app.getPath('userData')
 		});
 	}
-	registerIpcHandlers();
+	RegisterIpcHandlers();
 
 	// ----------------------------------------------
 	// ロックを取れなければここで終わる。ウィンドウは作らない
 	// ----------------------------------------------
-	if (!requestSingleInstance()) {
+	if (!RequestSingleInstance()) {
 		return;
 	}
 
@@ -321,13 +321,13 @@ function bootstrap(): void {
 	// ----------------------------------------------
 	app.whenReady().then(() => {
 		// 表示するメインウィンドウ。更新確認がこの参照を使う
-		const win = createMainWindow();
-		initUpdater(win);
+		const WIN = CreateMainWindow();
+		InitUpdater(WIN);
 
 		app.on('activate', () => {
 			// ウィンドウが 0 のときだけ作り直す。残っていれば何もしない
 			if (BrowserWindow.getAllWindows().length === 0) {
-				createMainWindow();
+				CreateMainWindow();
 			}
 		});
 	});
@@ -336,7 +336,7 @@ function bootstrap(): void {
 	// 最後のウィンドウが閉じたら監視を止めて終了する
 	// ----------------------------------------------
 	app.on('window-all-closed', () => {
-		runningAppsMonitor.stop();
+		RUNNING_APPS_MONITOR.Stop();
 		app.quit();
 	});
 }
@@ -350,4 +350,4 @@ try {
 	// 開発環境でない場合は無視
 }
 
-bootstrap();
+Bootstrap();

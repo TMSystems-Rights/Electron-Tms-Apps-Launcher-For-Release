@@ -31,22 +31,22 @@ TMS_AL.ScreenModalEdit = {
 	 */
 	NormalizePathInput: function () {
 		// 実行パス欄。無いときは空文字で、呼び出し側は保存できない
-		const pathEl = document.getElementById('tmsAlEditAppPath');
+		const PATH_EL = document.getElementById('tmsAlEditAppPath');
 
 		// 入力欄が無いと正規化できない
-		if (!pathEl) {
+		if (!PATH_EL) {
 			return TMS_AL_COMMON.Const.BLANK;
 		}
 
 		// 両端のダブルクォートを除いたパス。空入力は空文字
-		const normalized = TMS_AL_COMMON.Funcs.StripExecutablePathQuotes(pathEl.value);
+		const NORMALIZED = TMS_AL_COMMON.Funcs.StripExecutablePathQuotes(PATH_EL.value);
 
 		// 表示中の文字列と違うときだけ欄を書き換える。同じならキャレットを動かさない
-		if (normalized !== pathEl.value) {
-			pathEl.value = normalized;
+		if (NORMALIZED !== PATH_EL.value) {
+			PATH_EL.value = NORMALIZED;
 		}
 
-		return normalized;
+		return NORMALIZED;
 	},
 
 	/**
@@ -54,84 +54,84 @@ TMS_AL.ScreenModalEdit = {
 	 */
 	Init: function () {
 		// 保存ボタン。無いときはクリックで保存できない
-		const btnSave       = document.getElementById('tmsAlBtnEditSave');
+		const BTN_SAVE        = document.getElementById('tmsAlBtnEditSave');
 		// キャンセルボタン。無いときはクリックで閉じられない
-		const btnCancel     = document.getElementById('tmsAlBtnEditCancel');
+		const BTN_CANCEL      = document.getElementById('tmsAlBtnEditCancel');
 		// 実行パスの参照ボタン。無いときはダイアログを開けない
-		const btnBrowse     = document.getElementById('tmsAlBtnEditBrowsePath');
+		const BTN_BROWSE      = document.getElementById('tmsAlBtnEditBrowsePath');
 		// カスタムアイコン選択ボタン。無いときは画像を選べない
-		const btnIconCustom = document.getElementById('tmsAlBtnEditIconCustom');
+		const BTN_ICON_CUSTOM = document.getElementById('tmsAlBtnEditIconCustom');
 		// 自動アイコンへ戻すボタン。無いときは手動か戻せない
-		const btnIconAuto   = document.getElementById('tmsAlBtnEditIconAuto');
+		const BTN_ICON_AUTO   = document.getElementById('tmsAlBtnEditIconAuto');
 		// 背景。無いときは背景クリックで閉じられない
-		const btnBackdrop   = document.getElementById('tmsAlModalEditBackdrop');
+		const BTN_BACKDROP    = document.getElementById('tmsAlModalEditBackdrop');
 		// 実行パス欄。無いときは入力監視とドロップを付けない
-		const inputPath     = document.getElementById('tmsAlEditAppPath');
+		const INPUT_PATH      = document.getElementById('tmsAlEditAppPath');
 
 		// 保存ボタンがあるときだけ保存クリックを受ける
-		if (btnSave) {
-			btnSave.addEventListener('click', () => {
+		if (BTN_SAVE) {
+			BTN_SAVE.addEventListener('click', () => {
 				TMS_AL.ScreenModalEdit.Save();
 			});
 		}
 
 		// キャンセルボタンがあるときだけ閉じるクリックを受ける
-		if (btnCancel) {
-			btnCancel.addEventListener('click', () => {
+		if (BTN_CANCEL) {
+			BTN_CANCEL.addEventListener('click', () => {
 				TMS_AL.ScreenModalEdit.Close();
 			});
 		}
 
 		// 背景があるときだけ背景クリックで閉じる
-		if (btnBackdrop) {
-			btnBackdrop.addEventListener('click', () => {
+		if (BTN_BACKDROP) {
+			BTN_BACKDROP.addEventListener('click', () => {
 				TMS_AL.ScreenModalEdit.Close();
 			});
 		}
 
 		// 参照ボタンがあるときだけファイルダイアログを開く
-		if (btnBrowse) {
-			btnBrowse.addEventListener('click', () => {
+		if (BTN_BROWSE) {
+			BTN_BROWSE.addEventListener('click', () => {
 				TMS_AL.ScreenModalEdit.BrowsePath();
 			});
 		}
 
 		// カスタムアイコンボタンがあるときだけ画像選択を開く
-		if (btnIconCustom) {
-			btnIconCustom.addEventListener('click', () => {
+		if (BTN_ICON_CUSTOM) {
+			BTN_ICON_CUSTOM.addEventListener('click', () => {
 				TMS_AL.ScreenModalEdit.SelectCustomIcon();
 			});
 		}
 
 		// 自動アイコンボタンがあるときだけ抽出アイコンへ戻す
-		if (btnIconAuto) {
-			btnIconAuto.addEventListener('click', () => {
+		if (BTN_ICON_AUTO) {
+			BTN_ICON_AUTO.addEventListener('click', () => {
 				TMS_AL.ScreenModalEdit.ResetIconToAuto();
 			});
 		}
 
 		// 実行パス欄があるときだけ入力、貼り付け、ドロップを受ける
-		if (inputPath) {
-			inputPath.addEventListener('input', () => {
+		if (INPUT_PATH) {
+			INPUT_PATH.addEventListener('input', () => {
 				TMS_AL.ScreenModalEdit.SchedulePathUpdate();
 			});
 
-			inputPath.addEventListener('paste', () => {
+			INPUT_PATH.addEventListener('paste', () => {
 				setTimeout(() => {
 					TMS_AL.ScreenModalEdit.NormalizePathInput();
 					TMS_AL.ScreenModalEdit.SchedulePathUpdate();
 				}, 0);
 			});
 
-			TMS_AL.ScreenModalEdit.InitPathDropTarget(inputPath);
+			TMS_AL.ScreenModalEdit.InitPathDropTarget(INPUT_PATH);
 		}
 
 		document.addEventListener('keydown', (event) => {
 			// 登録モーダル。無い、または非表示ならこのキーはモーダル向けではない
-			const modal = document.getElementById('tmsAlModalEdit');
+			const MODAL = document.getElementById('tmsAlModalEdit');
 
 			// モーダルが無い、または隠れているときは何もしない。どちらか一方で足りる
-			if (!modal || modal.hidden) {
+			if (!MODAL || MODAL.hidden) {
 				return;
 			}
 
@@ -159,11 +159,11 @@ TMS_AL.ScreenModalEdit = {
 		TMS_AL.ScreenModalEdit._customIconPath = TMS_AL_COMMON.Const.BLANK;
 
 		// 見出し要素。無いときは文言を変えない
-		const titleEl = document.getElementById('tmsAlModalEditTitle');
+		const TITLE_EL = document.getElementById('tmsAlModalEditTitle');
 
 		// 見出しがあるときだけ新規用の文言にする
-		if (titleEl) {
-			titleEl.textContent = 'アプリを追加';
+		if (TITLE_EL) {
+			TITLE_EL.textContent = 'アプリを追加';
 		}
 
 		TMS_AL.ScreenModalEdit.ResetForm();
@@ -177,54 +177,53 @@ TMS_AL.ScreenModalEdit = {
 	 */
 	OpenEdit: function (appId) {
 		// 表示中の保存データ。未読込なら編集できない
-		const data = TMS_AL.ScreenMain._data;
+		const DATA = TMS_AL.ScreenMain._data;
 		// 編集対象のアプリ。ID が無いときは開かない
-		const app  = data?.apps.find((item) => item.id === appId);
+		const APP  = DATA?.apps.find((item) => item.id === appId);
 
 		// 対象アプリが無いときはモーダルを開かない
-		if (!app) {
+		if (!APP) {
 			return;
 		}
 
 		TMS_AL.ScreenModalEdit._mode           = 'edit';
 		TMS_AL.ScreenModalEdit._editingAppId   = appId;
-		TMS_AL.ScreenModalEdit._iconMode       = app.iconMode;
-		TMS_AL.ScreenModalEdit._customIconPath = app.customIconPath;
+		TMS_AL.ScreenModalEdit._iconMode       = APP.iconMode;
+		TMS_AL.ScreenModalEdit._customIconPath = APP.customIconPath;
 
-		// ----------------------------------------------
 		// 見出し。無いときは文言を変えない
-		const titleEl = document.getElementById('tmsAlModalEditTitle');
+		const TITLE_EL = document.getElementById('tmsAlModalEditTitle');
 		// アプリ名欄。無いときは名前を埋めない
-		const nameEl  = document.getElementById('tmsAlEditAppName');
+		const NAME_EL  = document.getElementById('tmsAlEditAppName');
 		// 実行パス欄。無いときはパスを埋めない
-		const pathEl  = document.getElementById('tmsAlEditAppPath');
+		const PATH_EL  = document.getElementById('tmsAlEditAppPath');
 		// 所属グループ欄。無いときは選択を埋めない
-		const groupEl = document.getElementById('tmsAlEditGroupId');
+		const GROUP_EL = document.getElementById('tmsAlEditGroupId');
 
 		// 見出しがあるときだけ編集用の文言にする
-		if (titleEl) {
-			titleEl.textContent = 'アプリを編集';
+		if (TITLE_EL) {
+			TITLE_EL.textContent = 'アプリを編集';
 		}
 
 		// 名前欄があるときだけ現在の名前を入れる
-		if (nameEl) {
-			nameEl.value = app.name;
+		if (NAME_EL) {
+			NAME_EL.value = APP.name;
 		}
 
 		// パス欄があるときだけ現在のパスを入れる
-		if (pathEl) {
-			pathEl.value = app.path;
+		if (PATH_EL) {
+			PATH_EL.value = APP.path;
 		}
 
-		TMS_AL.ScreenModalEdit.PopulateGroupDropdown(app.groupId);
+		TMS_AL.ScreenModalEdit.PopulateGroupDropdown(APP.groupId);
 
 		// グループ欄があるときだけ所属を選ぶ。選択肢の構築より後でないと値が残らない
-		if (groupEl) {
-			groupEl.value = app.groupId;
+		if (GROUP_EL) {
+			GROUP_EL.value = APP.groupId;
 		}
 
-		TMS_AL.ScreenModalEdit.UpdatePathWarning(app.path);
-		TMS_AL.ScreenModalEdit.UpdateIconPreview(app.path);
+		TMS_AL.ScreenModalEdit.UpdatePathWarning(APP.path);
+		TMS_AL.ScreenModalEdit.UpdateIconPreview(APP.path);
 		TMS_AL.ScreenModalEdit.Show();
 	},
 
@@ -233,25 +232,25 @@ TMS_AL.ScreenModalEdit = {
 	 */
 	ResetForm: function () {
 		// アプリ名欄。無いときは空にできない
-		const nameEl = document.getElementById('tmsAlEditAppName');
+		const NAME_EL = document.getElementById('tmsAlEditAppName');
 		// 実行パス欄。無いときは空にできない
-		const pathEl = document.getElementById('tmsAlEditAppPath');
+		const PATH_EL = document.getElementById('tmsAlEditAppPath');
 		// パス警告。無いときは非表示にできない
-		const warnEl = document.getElementById('tmsAlEditPathWarn');
+		const WARN_EL = document.getElementById('tmsAlEditPathWarn');
 
 		// 名前欄があるときだけ空にする
-		if (nameEl) {
-			nameEl.value = TMS_AL_COMMON.Const.BLANK;
+		if (NAME_EL) {
+			NAME_EL.value = TMS_AL_COMMON.Const.BLANK;
 		}
 
 		// パス欄があるときだけ空にする
-		if (pathEl) {
-			pathEl.value = TMS_AL_COMMON.Const.BLANK;
+		if (PATH_EL) {
+			PATH_EL.value = TMS_AL_COMMON.Const.BLANK;
 		}
 
 		// 警告要素があるときだけ隠す
-		if (warnEl) {
-			warnEl.hidden = true;
+		if (WARN_EL) {
+			WARN_EL.hidden = true;
 		}
 
 		TMS_AL.ScreenModalEdit.UpdateIconPreview(TMS_AL_COMMON.Const.BLANK);
@@ -263,41 +262,41 @@ TMS_AL.ScreenModalEdit = {
 	 */
 	PopulateGroupDropdown: function (selectedGroupId) {
 		// 所属グループの select。無いと選択肢を作れない
-		const groupEl = document.getElementById('tmsAlEditGroupId');
+		const GROUP_EL = document.getElementById('tmsAlEditGroupId');
 		// 表示中の保存データ。未読込ならグループが無い
-		const data    = TMS_AL.ScreenMain._data;
+		const DATA     = TMS_AL.ScreenMain._data;
 
 		// 選択欄か保存データが無いと選択肢を作れない。どちらか欠けると何もしない
-		if (!groupEl || !data) {
+		if (!GROUP_EL || !DATA) {
 			return;
 		}
 
 		// プルダウン用の並び。未分類が先頭
-		const sorted = TMS_AL.ScreenMain.GetGroupsForDropdown();
+		const SORTED = TMS_AL.ScreenMain.GetGroupsForDropdown();
 
-		groupEl.innerHTML = '';
+		GROUP_EL.innerHTML = '';
 
 		// ドロップダウンに出すグループ。並び順は GetGroupsForDropdown の結果
-		for (const group of sorted) {
+		for (const GROUP of SORTED) {
 			// 1 件分の option。value はグループ ID
-			const option       = document.createElement('option');
-			option.value       = group.id;
-			option.textContent = group.name;
-			groupEl.appendChild(option);
+			const OPTION       = document.createElement('option');
+			OPTION.value       = GROUP.id;
+			OPTION.textContent = GROUP.name;
+			GROUP_EL.appendChild(OPTION);
 		}
 
 		// 呼び出し側がグループ ID を渡したときはそれを選んで終わる。空なら未分類へ落とす
 		if (selectedGroupId) {
-			groupEl.value = selectedGroupId;
+			GROUP_EL.value = selectedGroupId;
 			return;
 		}
 
 		// 未分類グループ。保存データに無いときは選択を変えない
-		const uncategorized = TMS_AL.ScreenMain.FindUncategorizedGroup();
+		const UNCATEGORIZED = TMS_AL.ScreenMain.FindUncategorizedGroup();
 
 		// 未分類があるときだけそれを既定選択にする
-		if (uncategorized) {
-			groupEl.value = uncategorized.id;
+		if (UNCATEGORIZED) {
+			GROUP_EL.value = UNCATEGORIZED.id;
 		}
 	},
 
@@ -306,19 +305,19 @@ TMS_AL.ScreenModalEdit = {
 	 */
 	Show: function () {
 		// 登録モーダル。無いときは表示できない
-		const modal = document.getElementById('tmsAlModalEdit');
+		const MODAL = document.getElementById('tmsAlModalEdit');
 
 		// モーダルがあるときだけ表示する
-		if (modal) {
-			modal.hidden = false;
+		if (MODAL) {
+			MODAL.hidden = false;
 		}
 
 		// 実行パス欄。無いときはフォーカスしない
-		const pathEl = document.getElementById('tmsAlEditAppPath');
+		const PATH_EL = document.getElementById('tmsAlEditAppPath');
 
 		// パス欄があるときだけフォーカスする。新規でも編集でもパスから入れさせる
-		if (pathEl) {
-			pathEl.focus();
+		if (PATH_EL) {
+			PATH_EL.focus();
 		}
 	},
 
@@ -327,11 +326,11 @@ TMS_AL.ScreenModalEdit = {
 	 */
 	Close: function () {
 		// 登録モーダル。無いときは非表示にできない
-		const modal = document.getElementById('tmsAlModalEdit');
+		const MODAL = document.getElementById('tmsAlModalEdit');
 
 		// モーダルがあるときだけ隠す
-		if (modal) {
-			modal.hidden = true;
+		if (MODAL) {
+			MODAL.hidden = true;
 		}
 
 		TMS_AL.ScreenModalEdit._mode         = null;
@@ -344,30 +343,30 @@ TMS_AL.ScreenModalEdit = {
 	 */
 	InitPathDropTarget: function (inputPath) {
 		// ドロップを受ける要素。パス行が無いときは入力欄そのもの
-		const dropTarget = inputPath.closest('.tms-al-form-row__path-row') ?? inputPath;
+		const DROP_TARGET = inputPath.closest('.tms-al-form-row-path-row') ?? inputPath;
 		// 入った回数から出た回数を引いた深さ。0 のときだけ強調を外す。子要素の出入りでは外さない
-		let dragDepth    = 0;
+		let dragDepth     = 0;
 
 		/**
 		 * @param {DragEvent} event
 		 * @returns {boolean}
 		 */
-		const isFileDrag = (event) => event.dataTransfer?.types?.includes('Files') === true;
+		const IS_FILE_DRAG = (event) => event.dataTransfer?.types?.includes('Files') === true;
 
-		dropTarget.addEventListener('dragenter', (event) => {
+		DROP_TARGET.addEventListener('dragenter', (event) => {
 			// ファイル以外のドラッグはパス入力に使わない
-			if (!isFileDrag(event)) {
+			if (!IS_FILE_DRAG(event)) {
 				return;
 			}
 
 			event.preventDefault();
 			dragDepth += 1;
-			dropTarget.classList.add('tms-al-form-row__path-row--dragover');
+			DROP_TARGET.classList.add('tms-al-form-row-path-row-dragover');
 		});
 
-		dropTarget.addEventListener('dragover', (event) => {
+		DROP_TARGET.addEventListener('dragover', (event) => {
 			// ファイル以外はドロップを許可しない
-			if (!isFileDrag(event)) {
+			if (!IS_FILE_DRAG(event)) {
 				return;
 			}
 
@@ -379,9 +378,9 @@ TMS_AL.ScreenModalEdit = {
 			}
 		});
 
-		dropTarget.addEventListener('dragleave', (event) => {
+		DROP_TARGET.addEventListener('dragleave', (event) => {
 			// ファイル以外の離脱では深さを変えない
-			if (!isFileDrag(event)) {
+			if (!IS_FILE_DRAG(event)) {
 				return;
 			}
 
@@ -389,29 +388,29 @@ TMS_AL.ScreenModalEdit = {
 
 			// 入れ子の子から出ただけでは外さない。深さが 0 のときだけ強調を消す
 			if (dragDepth === 0) {
-				dropTarget.classList.remove('tms-al-form-row__path-row--dragover');
+				DROP_TARGET.classList.remove('tms-al-form-row-path-row-dragover');
 			}
 		});
 
-		dropTarget.addEventListener('drop', async (event) => {
+		DROP_TARGET.addEventListener('drop', async (event) => {
 			// ファイル以外のドロップはパスにしない
-			if (!isFileDrag(event)) {
+			if (!IS_FILE_DRAG(event)) {
 				return;
 			}
 
 			event.preventDefault();
 			dragDepth = 0;
-			dropTarget.classList.remove('tms-al-form-row__path-row--dragover');
+			DROP_TARGET.classList.remove('tms-al-form-row-path-row-dragover');
 
 			// ドロップから取り出したパス。取れないときは空文字
-			const filePath = TMS_AL.ScreenModalEdit.ExtractDroppedFilePath(event);
+			const FILE_PATH = TMS_AL.ScreenModalEdit.ExtractDroppedFilePath(event);
 
 			// パスが空なら入力欄を変えない
-			if (TMS_AL_COMMON.Funcs.IsEmpty(filePath)) {
+			if (TMS_AL_COMMON.Funcs.IsEmpty(FILE_PATH)) {
 				return;
 			}
 
-			await TMS_AL.ScreenModalEdit.ApplyPathValue(filePath);
+			await TMS_AL.ScreenModalEdit.ApplyPathValue(FILE_PATH);
 		});
 	},
 
@@ -422,23 +421,23 @@ TMS_AL.ScreenModalEdit = {
 	 */
 	ExtractDroppedFilePath: function (event) {
 		// ドロップされたファイル一覧。dataTransfer が無いときは undefined
-		const files = event.dataTransfer?.files;
+		const FILES = event.dataTransfer?.files;
 
 		// ファイルが 1 件以上あるときだけ File からパスを取る。0 件なら URI 文字列へ落とす
-		if (files && files.length > 0) {
+		if (FILES && FILES.length > 0) {
 			// Electron が File から解決したパス。解決できないときは空
-			const filePath = window.launcherApi.getPathForFile(files[0]);
+			const FILE_PATH = window.launcherApi.GetPathForFile(FILES[0]);
 
 			// パスが取れたらそれを返す。空なら URI の解釈へ進む
-			if (!TMS_AL_COMMON.Funcs.IsEmpty(filePath)) {
-				return filePath;
+			if (!TMS_AL_COMMON.Funcs.IsEmpty(FILE_PATH)) {
+				return FILE_PATH;
 			}
 		}
 
 		// file URI かプレーンテキスト。どちらも無いときは空文字で、パスにはならない
-		const uriList = event.dataTransfer?.getData('text/uri-list') || event.dataTransfer?.getData('text/plain') || TMS_AL_COMMON.Const.BLANK;
+		const URI_LIST = event.dataTransfer?.getData('text/uri-list') || event.dataTransfer?.getData('text/plain') || TMS_AL_COMMON.Const.BLANK;
 
-		return TMS_AL.ScreenModalEdit.FileUriToPath(uriList);
+		return TMS_AL.ScreenModalEdit.FileUriToPath(URI_LIST);
 	},
 
 	/**
@@ -448,19 +447,19 @@ TMS_AL.ScreenModalEdit = {
 	 */
 	FileUriToPath: function (uriList) {
 		// 最初の file:// 行。無いときは undefined で、パスにはできない
-		const uri = uriList
+		const URI = uriList
 			.split('\n')
 			.map((line) => line.trim())
 			.find((line) => line.startsWith('file://'));
 
 		// file URI が無いときは空文字
-		if (!uri) {
+		if (!URI) {
 			return TMS_AL_COMMON.Const.BLANK;
 		}
 
 		try {
 			// URL として解釈したパス。不正な URI は catch で空文字になる
-			let filePath = decodeURIComponent(new URL(uri).pathname);
+			let filePath = decodeURIComponent(new URL(URI).pathname);
 
 			// `/C:` のようにドライブ文字の前にスラッシュがあるときだけ、その 1 文字を除く
 			if (/^\/[A-Za-z]:/.test(filePath)) {
@@ -480,15 +479,15 @@ TMS_AL.ScreenModalEdit = {
 	 */
 	ApplyPathValue: async function (filePath) {
 		// 実行パス欄。無いときは反映できない
-		const pathEl = document.getElementById('tmsAlEditAppPath');
+		const PATH_EL = document.getElementById('tmsAlEditAppPath');
 
 		// 入力欄が無いときは何もしない
-		if (!pathEl) {
+		if (!PATH_EL) {
 			return;
 		}
 
-		pathEl.value = TMS_AL_COMMON.Funcs.StripExecutablePathQuotes(filePath);
-		await TMS_AL.ScreenModalEdit.OnPathChanged(pathEl.value);
+		PATH_EL.value = TMS_AL_COMMON.Funcs.StripExecutablePathQuotes(filePath);
+		await TMS_AL.ScreenModalEdit.OnPathChanged(PATH_EL.value);
 	},
 
 	/**
@@ -497,14 +496,14 @@ TMS_AL.ScreenModalEdit = {
 	 */
 	BrowsePath: async function () {
 		// ダイアログで選んだパス。キャンセル時は空扱いで反映しない
-		const selected = await window.launcherApi.openExecutableDialog();
+		const SELECTED = await window.launcherApi.OpenExecutableDialog();
 
 		// 選択が無いときは入力欄を変えない
-		if (!selected) {
+		if (!SELECTED) {
 			return;
 		}
 
-		await TMS_AL.ScreenModalEdit.ApplyPathValue(selected);
+		await TMS_AL.ScreenModalEdit.ApplyPathValue(SELECTED);
 	},
 
 	/**
@@ -518,9 +517,9 @@ TMS_AL.ScreenModalEdit = {
 
 		TMS_AL.ScreenModalEdit._pathUpdateTimer = setTimeout(async () => {
 			// 両端クォートを除いた現在のパス。空なら警告と名前補完は空として扱う
-			const path = TMS_AL.ScreenModalEdit.NormalizePathInput();
+			const PATH = TMS_AL.ScreenModalEdit.NormalizePathInput();
 
-			await TMS_AL.ScreenModalEdit.OnPathChanged(path);
+			await TMS_AL.ScreenModalEdit.OnPathChanged(PATH);
 		}, 300);
 	},
 
@@ -531,24 +530,23 @@ TMS_AL.ScreenModalEdit = {
 	 */
 	OnPathChanged: async function (filePath) {
 		// 両端クォートを除いたパス。警告とアイコンと名前補完はこれを使う
-		const normalized = TMS_AL_COMMON.Funcs.StripExecutablePathQuotes(filePath);
+		const NORMALIZED = TMS_AL_COMMON.Funcs.StripExecutablePathQuotes(filePath);
 
-		TMS_AL.ScreenModalEdit.UpdatePathWarning(normalized);
+		TMS_AL.ScreenModalEdit.UpdatePathWarning(NORMALIZED);
 
 		// 自動アイコンのときだけプレビューをパスから取り直す。カスタム中は選択画像を維持する
 		if (TMS_AL.ScreenModalEdit._iconMode === 'auto') {
-			await TMS_AL.ScreenModalEdit.UpdateIconPreview(normalized);
+			await TMS_AL.ScreenModalEdit.UpdateIconPreview(NORMALIZED);
 		}
 
-		// ----------------------------------------------
 		// アプリ名欄。無いときは名前を自動で埋めない
-		const nameEl = document.getElementById('tmsAlEditAppName');
+		const NAME_EL = document.getElementById('tmsAlEditAppName');
 
 		// 名前欄があり、名前が空で、かつパスがあるときだけアプリ名を補完する。どれか欠けると既存の名前を残す
-		if (nameEl && TMS_AL_COMMON.Funcs.IsEmpty(nameEl.value) && !TMS_AL_COMMON.Funcs.IsEmpty(normalized)) {
+		if (NAME_EL && TMS_AL_COMMON.Funcs.IsEmpty(NAME_EL.value) && !TMS_AL_COMMON.Funcs.IsEmpty(NORMALIZED)) {
 			// パスから解決した表示名。解決できないときの文言は main 側に任せる
-			const resolved = await window.launcherApi.resolveAppName(normalized);
-			nameEl.value   = resolved;
+			const RESOLVED = await window.launcherApi.ResolveAppName(NORMALIZED);
+			NAME_EL.value  = RESOLVED;
 		}
 	},
 
@@ -558,28 +556,28 @@ TMS_AL.ScreenModalEdit = {
 	 */
 	UpdatePathWarning: function (filePath) {
 		// パス警告の要素。無いときは表示を切り替えられない
-		const warnEl = document.getElementById('tmsAlEditPathWarn');
+		const WARN_EL = document.getElementById('tmsAlEditPathWarn');
 
 		// 警告要素が無いときは何もしない
-		if (!warnEl) {
+		if (!WARN_EL) {
 			return;
 		}
 
 		// パスが空なら警告を出さない
 		if (TMS_AL_COMMON.Funcs.IsEmpty(filePath)) {
-			warnEl.hidden = true;
+			WARN_EL.hidden = true;
 			return;
 		}
 
-		window.launcherApi.isValidExecutablePath(filePath).then((valid) => {
+		window.launcherApi.IsValidExecutablePath(filePath).then((valid) => {
 			// 実行ファイルとして不正なパスは警告を出す
 			if (!valid) {
-				warnEl.hidden = false;
+				WARN_EL.hidden = false;
 				return;
 			}
 
-			window.launcherApi.pathExists(filePath).then((exists) => {
-				warnEl.hidden = exists;
+			window.launcherApi.PathExists(filePath).then((exists) => {
+				WARN_EL.hidden = exists;
 			});
 		});
 	},
@@ -591,12 +589,12 @@ TMS_AL.ScreenModalEdit = {
 	 */
 	UpdateIconPreview: async function (filePath) {
 		// プレビュー画像。無いとアイコンを出せない
-		const imgEl      = document.getElementById('tmsAlEditIconPreview');
+		const IMG_EL      = document.getElementById('tmsAlEditIconPreview');
 		// 画像が無いときの代替表示。無いと切り替えられない
-		const fallbackEl = document.getElementById('tmsAlEditIconFallback');
+		const FALLBACK_EL = document.getElementById('tmsAlEditIconFallback');
 
 		// 画像か代替表示が無いとプレビューを更新できない。どちらか欠けると何もしない
-		if (!imgEl || !fallbackEl) {
+		if (!IMG_EL || !FALLBACK_EL) {
 			return;
 		}
 
@@ -610,22 +608,22 @@ TMS_AL.ScreenModalEdit = {
 
 		// 表示するパスが空なら画像を隠して代替表示にする
 		if (TMS_AL_COMMON.Funcs.IsEmpty(iconPath)) {
-			imgEl.hidden      = true;
-			fallbackEl.hidden = false;
+			IMG_EL.hidden      = true;
+			FALLBACK_EL.hidden = false;
 			return;
 		}
 
 		// 取得したアイコンの data URL。取れないときは空
-		const dataUrl = await window.launcherApi.getIcon(iconPath);
+		const DATA_URL = await window.launcherApi.GetIcon(iconPath);
 
 		// data URL があるときだけ画像を出す
-		if (dataUrl) {
-			imgEl.src         = dataUrl;
-			imgEl.hidden      = false;
-			fallbackEl.hidden = true;
+		if (DATA_URL) {
+			IMG_EL.src         = DATA_URL;
+			IMG_EL.hidden      = false;
+			FALLBACK_EL.hidden = true;
 		} else {
-			imgEl.hidden      = true;
-			fallbackEl.hidden = false;
+			IMG_EL.hidden      = true;
+			FALLBACK_EL.hidden = false;
 		}
 	},
 
@@ -635,16 +633,16 @@ TMS_AL.ScreenModalEdit = {
 	 */
 	SelectCustomIcon: async function () {
 		// 選んだ画像パス。キャンセル時は空で、現在のアイコンを維持する
-		const selected = await window.launcherApi.openImageDialog();
+		const SELECTED = await window.launcherApi.OpenImageDialog();
 
 		// 選択が無いときはモードもプレビューも変えない
-		if (!selected) {
+		if (!SELECTED) {
 			return;
 		}
 
 		TMS_AL.ScreenModalEdit._iconMode       = 'custom';
-		TMS_AL.ScreenModalEdit._customIconPath = selected;
-		await TMS_AL.ScreenModalEdit.UpdateIconPreview(selected);
+		TMS_AL.ScreenModalEdit._customIconPath = SELECTED;
+		await TMS_AL.ScreenModalEdit.UpdateIconPreview(SELECTED);
 	},
 
 	/**
@@ -656,17 +654,16 @@ TMS_AL.ScreenModalEdit = {
 		TMS_AL.ScreenModalEdit._customIconPath = TMS_AL_COMMON.Const.BLANK;
 
 		// 現在の実行パス。空ならプレビューは代替表示になる
-		const path = TMS_AL.ScreenModalEdit.NormalizePathInput();
+		const PATH = TMS_AL.ScreenModalEdit.NormalizePathInput();
 
-		await TMS_AL.ScreenModalEdit.UpdateIconPreview(path);
+		await TMS_AL.ScreenModalEdit.UpdateIconPreview(PATH);
 
-		// ----------------------------------------------
 		// アプリ名欄。無いときは名前を取り直さない
-		const nameEl = document.getElementById('tmsAlEditAppName');
+		const NAME_EL = document.getElementById('tmsAlEditAppName');
 
 		// 名前欄があり、かつパスが空でないときだけ表示名を取り直す。どちらか欠けると名前欄は触らない
-		if (nameEl && !TMS_AL_COMMON.Funcs.IsEmpty(path)) {
-			nameEl.value = await window.launcherApi.resolveAppName(path);
+		if (NAME_EL && !TMS_AL_COMMON.Funcs.IsEmpty(PATH)) {
+			NAME_EL.value = await window.launcherApi.ResolveAppName(PATH);
 		}
 	},
 
@@ -676,25 +673,25 @@ TMS_AL.ScreenModalEdit = {
 	 */
 	Save: async function () {
 		// 表示中の保存データ。未読込なら保存できない
-		const data    = TMS_AL.ScreenMain._data;
+		const DATA     = TMS_AL.ScreenMain._data;
 		// アプリ名欄。無いときは空名として後でパスから補完する
-		const nameEl  = document.getElementById('tmsAlEditAppName');
+		const NAME_EL  = document.getElementById('tmsAlEditAppName');
 		// 実行パス欄。無いと保存できない
-		const pathEl  = document.getElementById('tmsAlEditAppPath');
+		const PATH_EL  = document.getElementById('tmsAlEditAppPath');
 		// 所属グループ欄。無いと保存できない
-		const groupEl = document.getElementById('tmsAlEditGroupId');
+		const GROUP_EL = document.getElementById('tmsAlEditGroupId');
 
 		// 保存データ、パス欄、グループ欄のどれかが無いと保存できない
-		if (!data || !pathEl || !groupEl) {
+		if (!DATA || !PATH_EL || !GROUP_EL) {
 			return;
 		}
 
 		// 両端クォートを除いた実行パス。空なら保存しない
 		let appPath = TMS_AL.ScreenModalEdit.NormalizePathInput();
 		// 前後空白を除いたアプリ名。欄が無い、または空なら後でパスから補完する
-		let appName = nameEl?.value.trim() ?? TMS_AL_COMMON.Const.BLANK;
+		let appName = NAME_EL?.value.trim() ?? TMS_AL_COMMON.Const.BLANK;
 		// 選択中のグループ ID。空なら未分類へ落とす
-		let groupId = groupEl.value;
+		let groupId = GROUP_EL.value;
 
 		// 実行パスが空なら保存しない
 		if (TMS_AL_COMMON.Funcs.IsEmpty(appPath)) {
@@ -703,30 +700,29 @@ TMS_AL.ScreenModalEdit = {
 		}
 
 		// パス欄があるときだけ正規化後の値を書き戻す。上で欠けるとここまで来ない
-		if (pathEl) {
-			pathEl.value = appPath;
+		if (PATH_EL) {
+			PATH_EL.value = appPath;
 		}
 
 		// アプリ名が空のときだけパスから表示名を補完する
 		if (TMS_AL_COMMON.Funcs.IsEmpty(appName)) {
-			appName = await window.launcherApi.resolveAppName(appPath);
+			appName = await window.launcherApi.ResolveAppName(appPath);
 		}
 
 		// 未分類グループ。所属が空のときの受け皿。保存データに無いときは ID を空のままにする
-		const uncategorized = TMS_AL.ScreenMain.FindUncategorizedGroup();
+		const UNCATEGORIZED = TMS_AL.ScreenMain.FindUncategorizedGroup();
 
 		// 所属が空であり、かつ未分類があるときだけそこへ入れる。どちらか欠けると選択値のまま
-		if (TMS_AL_COMMON.Funcs.IsEmpty(groupId) && uncategorized) {
-			groupId = uncategorized.id;
+		if (TMS_AL_COMMON.Funcs.IsEmpty(groupId) && UNCATEGORIZED) {
+			groupId = UNCATEGORIZED.id;
 		}
 
-		// ----------------------------------------------
 		// 新規モードのときだけアプリを 1 件足す
 		if (TMS_AL.ScreenModalEdit._mode === 'new') {
 			// 同じグループ内の最大 order。アプリが無いときは -1 で、追加分は 0 になる
-			const maxOrder = data.apps.filter((app) => app.groupId === groupId).reduce((max, app) => Math.max(max, app.order), -1);
+			const MAX_ORDER = DATA.apps.filter((app) => app.groupId === groupId).reduce((max, app) => Math.max(max, app.order), -1);
 
-			data.apps.push({
+			DATA.apps.push({
 				// 新規アプリ ID。既存とぶつからないよう UUID を付ける
 				id: `a-${TMS_AL_COMMON.Funcs.GenerateUuid()}`,
 				// 表示名。空だった場合はパスから補完済み
@@ -744,29 +740,28 @@ TMS_AL.ScreenModalEdit = {
 				// 所属グループ ID。空選択は未分類へ寄せ済み
 				groupId: groupId,
 				// グループ内の末尾。既存が無いときは 0
-				order: maxOrder + 1
+				order: MAX_ORDER + 1
 			});
 			// 編集モードであり、かつ編集対象 ID があるときだけ既存行を上書きする。どちらか欠けるとデータを変えない
 		} else if (TMS_AL.ScreenModalEdit._mode === 'edit' && TMS_AL.ScreenModalEdit._editingAppId) {
 			// 上書きするアプリ。ID が消えていれば何もしない
-			const app = data.apps.find((item) => item.id === TMS_AL.ScreenModalEdit._editingAppId);
+			const APP = DATA.apps.find((item) => item.id === TMS_AL.ScreenModalEdit._editingAppId);
 
 			// 対象がまだ一覧にあるときだけフィールドを書き換える
-			if (app) {
-				app.name           = appName;
-				app.path           = appPath;
-				app.iconMode       = TMS_AL.ScreenModalEdit._iconMode;
-				app.customIconPath = TMS_AL.ScreenModalEdit._customIconPath;
-				app.groupId        = groupId;
+			if (APP) {
+				APP.name           = appName;
+				APP.path           = appPath;
+				APP.iconMode       = TMS_AL.ScreenModalEdit._iconMode;
+				APP.customIconPath = TMS_AL.ScreenModalEdit._customIconPath;
+				APP.groupId        = groupId;
 			}
 		}
 
-		// ----------------------------------------------
 		// 保存の成否。失敗時はモーダルを開いたままにする
-		const saved = await TMS_AL.ScreenMain.SaveData();
+		const SAVED = await TMS_AL.ScreenMain.SaveData();
 
 		// 保存できたときだけ閉じて一覧を描き直す
-		if (saved) {
+		if (SAVED) {
 			TMS_AL.ScreenModalEdit.Close();
 			await TMS_AL.ScreenMain.Render();
 		}

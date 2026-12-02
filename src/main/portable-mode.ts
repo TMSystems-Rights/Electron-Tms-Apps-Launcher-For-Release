@@ -3,8 +3,8 @@
  * ディレクトリの作成とプロセス終了は portable-runtime が行う
  * @file
  */
-import fs from 'node:fs';
-import path from 'node:path';
+import FS from 'node:fs';
+import PATH from 'node:path';
 
 /** ポータブル判定ファイル名 */
 export const PORTABLE_MARKER_FILE_NAME = 'portable-mode.json';
@@ -51,8 +51,8 @@ export interface WritableProbeResult {
  * @param {string} execPath 実行ファイルパス
  * @returns {string} exe ディレクトリ
  */
-export function resolvePortableExeDir(execPath: string): string {
-	return path.dirname(execPath);
+export function ResolvePortableExeDir(execPath: string): string {
+	return PATH.dirname(execPath);
 }
 
 /**
@@ -60,8 +60,8 @@ export function resolvePortableExeDir(execPath: string): string {
  * @param {string} execPath 実行ファイルパス
  * @returns {string} 判定ファイルパス
  */
-export function resolvePortableMarkerPath(execPath: string): string {
-	return path.join(resolvePortableExeDir(execPath), PORTABLE_MARKER_FILE_NAME);
+export function ResolvePortableMarkerPath(execPath: string): string {
+	return PATH.join(ResolvePortableExeDir(execPath), PORTABLE_MARKER_FILE_NAME);
 }
 
 /**
@@ -71,8 +71,8 @@ export function resolvePortableMarkerPath(execPath: string): string {
  * @param {(filePath: string) => boolean} [existsFn] 存在判定
  * @returns {boolean} ポータブルなら true
  */
-export function detectPortableMode(execPath: string, existsFn: (filePath: string) => boolean = fs.existsSync): boolean {
-	return existsFn(resolvePortableMarkerPath(execPath));
+export function DetectPortableMode(execPath: string, existsFn: (filePath: string) => boolean = FS.existsSync): boolean {
+	return existsFn(ResolvePortableMarkerPath(execPath));
 }
 
 /**
@@ -80,27 +80,27 @@ export function detectPortableMode(execPath: string, existsFn: (filePath: string
  * @param {string} exeDir exe ディレクトリ
  * @returns {PortableDataPaths} 保存先
  */
-export function resolvePortableDataPaths(exeDir: string): PortableDataPaths {
+export function ResolvePortableDataPaths(exeDir: string): PortableDataPaths {
 	// exe 隣の data。launcher-data.json もここへ置く
-	const userData = path.join(exeDir, 'data');
+	const USER_DATA = PATH.join(exeDir, 'data');
 
 	return {
 		// 渡された exe ディレクトリ。空パスなら相対のまま残り得る
 		exeDir,
 		// Electron の userData。exe の隣の data
-		userData,
+		userData: USER_DATA,
 		// launcher-data.json の場所。ポータブルでは userData と同じ
-		dataDir: userData,
+		dataDir: USER_DATA,
 		// セッション。userData の下。未作成でもパスは返す
-		sessionData: path.join(userData, 'session'),
+		sessionData: PATH.join(USER_DATA, 'session'),
 		// ログ。userData の下
-		logs: path.join(userData, 'logs'),
+		logs: PATH.join(USER_DATA, 'logs'),
 		// クラッシュダンプ。userData の下
-		crashDumps: path.join(userData, 'crash-dumps'),
+		crashDumps: PATH.join(USER_DATA, 'crash-dumps'),
 		// 一時ファイル。userData の下。TEMP と TMP もここへ向ける
-		temp: path.join(userData, 'temp'),
+		temp: PATH.join(USER_DATA, 'temp'),
 		// 抽出アイコン。userData の下
-		iconCache: path.join(userData, 'icon-cache')
+		iconCache: PATH.join(USER_DATA, 'icon-cache')
 	};
 }
 
@@ -110,13 +110,13 @@ export function resolvePortableDataPaths(exeDir: string): PortableDataPaths {
  * @param {boolean} isPortable ポータブルなら true
  * @returns {string} dataDir
  */
-export function resolveDefaultDataDir(userData: string, isPortable: boolean): string {
+export function ResolveDefaultDataDir(userData: string, isPortable: boolean): string {
 	// ポータブルは userData をそのまま dataDir にする。data サブフォルダは重ねない
 	if (isPortable) {
 		return userData;
 	}
 
-	return path.join(userData, 'data');
+	return PATH.join(userData, 'data');
 }
 
 /**
@@ -125,8 +125,8 @@ export function resolveDefaultDataDir(userData: string, isPortable: boolean): st
  * @param {string} userData userData
  * @returns {boolean} dataDir が userData と同じなら true
  */
-export function isFlattenedDataDir(dataDir: string, userData: string): boolean {
-	return path.resolve(dataDir) === path.resolve(userData);
+export function IsFlattenedDataDir(dataDir: string, userData: string): boolean {
+	return PATH.resolve(dataDir) === PATH.resolve(userData);
 }
 
 /**
@@ -135,17 +135,17 @@ export function isFlattenedDataDir(dataDir: string, userData: string): boolean {
  * @param {boolean} isPortable ポータブルなら true
  * @returns {UpdateCheckMode} 更新確認方式
  */
-export function resolveUpdateCheckMode(isPackaged: boolean, isPortable: boolean): UpdateCheckMode {
-	// ----------------------------------------------
+export function ResolveUpdateCheckMode(isPackaged: boolean, isPortable: boolean): UpdateCheckMode {
+	// -------------------------------------------------------------------
 	// ポータブルは GitHub API。electron-updater は使わない。未パッケージでもこちらが先
-	// ----------------------------------------------
+	// -------------------------------------------------------------------
 	if (isPortable) {
 		return 'github-release-api';
 	}
 
-	// ----------------------------------------------
+	// -------------------------------------------------------------------
 	// 未パッケージかつポータブルでない。確認自体をしない
-	// ----------------------------------------------
+	// -------------------------------------------------------------------
 	if (!isPackaged) {
 		return 'disabled';
 	}
@@ -158,22 +158,22 @@ export function resolveUpdateCheckMode(isPackaged: boolean, isPortable: boolean)
  * @param {string} directory 探針対象
  * @returns {WritableProbeResult} 結果
  */
-export function probeWritableDirectory(directory: string): WritableProbeResult {
+export function ProbeWritableDirectory(directory: string): WritableProbeResult {
 	// pid と時刻で名前を分ける。成功後は残さない
-	const probeName = `.write-probe-${process.pid}-${Date.now()}`;
+	const PROBE_NAME = `.write-probe-${process.pid}-${Date.now()}`;
 	// 探針のフルパス。親が無いときは mkdir してから書く
-	const probePath = path.join(directory, probeName);
+	const PROBE_PATH = PATH.join(directory, PROBE_NAME);
 
 	// ----------------------------------------------
 	// 書いて消せたら書き込み可。探針ファイルは残さない
 	// ----------------------------------------------
 	try {
-		fs.mkdirSync(directory, {
+		FS.mkdirSync(directory, {
 			// 親が無くてもまとめて作る
 			recursive: true
 		});
-		fs.writeFileSync(probePath, 'ok', 'utf8');
-		fs.unlinkSync(probePath);
+		FS.writeFileSync(PROBE_PATH, 'ok', 'utf8');
+		FS.unlinkSync(PROBE_PATH);
 
 		return {
 			// 書けて消せた
@@ -185,8 +185,8 @@ export function probeWritableDirectory(directory: string): WritableProbeResult {
 		// ----------------------------------------------
 		try {
 			// 途中まで書いたファイルがあるときだけ消す。書く前の失敗ではファイルは無い
-			if (fs.existsSync(probePath)) {
-				fs.unlinkSync(probePath);
+			if (FS.existsSync(PROBE_PATH)) {
+				FS.unlinkSync(PROBE_PATH);
 			}
 		} catch {
 			// 探針ファイルの後始末に失敗しても、書き込み不可の判定を優先する
