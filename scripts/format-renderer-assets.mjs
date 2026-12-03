@@ -85,7 +85,7 @@ async function FormatHtml(filePath, source) {
  * CSS を VS Code 標準 CSS formatter 相当に整形する
  * @param {string} filePath ファイルパス
  * @param {string} source 元テキスト
- * @returns {string} 整形後テキスト
+ * @returns {string} 整形後テキスト。改行は CRLF
  */
 function FormatCss(filePath, source) {
 	// 整形対象の CSS 文書。バージョン 0 は未編集の初期テキスト
@@ -98,7 +98,11 @@ function FormatCss(filePath, source) {
 		insertSpaces: false
 	});
 
-	return TEXT_DOCUMENT.applyEdits(DOCUMENT, EDITS);
+	// 整形した CSS。言語サービスは改行を LF で返す
+	const FORMATTED = TEXT_DOCUMENT.applyEdits(DOCUMENT, EDITS);
+
+	// 作業ツリーの改行（.gitattributes の eol=crlf）と、HTML の Prettier（endOfLine: crlf）に合わせ、改行を CRLF にそろえる
+	return FORMATTED.replace(/\r?\n/g, '\r\n');
 }
 
 /**
